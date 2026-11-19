@@ -342,7 +342,144 @@ a two-layer approximation with a clearer, more saturated rim band instead of tru
 displacement. Both are documented as such in `docs/design-system.md` and
 `docs/qa/phase11/README.md`; neither is described as authentic Liquid Glass.
 
-## 9. Known limitations
+## 9. Phase 12 — motion system (19 November 2026)
+
+Phase 11 fixed what the glass *is*; Phase 12 makes it *move*. No playback,
+routing, data or provider code changed. Evidence: `docs/qa/phase12/`
+(frame-by-frame captures, four videos, eight screenshots).
+
+### 9.1 Apple references, and what each one actually changed
+
+| Reference | Principle taken | Where it lands |
+| --- | --- | --- |
+| WWDC25 219, *Meet Liquid Glass* | The material reacts as one optical body: shape, light and depth answer together | `useGlassPress` drives squash, lift and a specular “energy” overlay from one value |
+| *Adopting Liquid Glass*, HIG Materials | Glass belongs to the layer it floats on and shares one light source | Floating bar + mini player keep the existing shared rim/bloom; press only intensifies it |
+| `glassEffect(_:in:)`, `Glass.interactive(_:)` | Interactivity is a *state of the material*, not a hover colour | The pressed surface re-lights its rim and caustic instead of changing background colour |
+| `GlassEffectContainer` | Nearby glass shapes blend into one another | One shared selection lens inside the bar, not four independent capsules |
+| `glassEffectID` + `glassEffectTransition(.matchedGeometry)` | Related shapes morph through real geometry | The artwork flight, built from measured window rectangles (RN has no shared-element API) |
+| `glassEffectTransition(.materialize)` | A surface forms by geometry, with its content arriving after | Sheets, the queue panel and the Now Playing route: scale + rise + scrim, never an ancestor opacity fade |
+| *SwiftUI animations*, *controlling timing* | Springs for touch, long curves for geometry, overshoot clamped | `spring.press` / `spring.settle` / `spring.travel` / `spring.expand` |
+| *PhaseAnimator* | Multi-phase looping animation | Deliberately unused: nothing in a music UI should loop on its own |
+| `UIGlassEffect`, WWDC25 284/323 | Native lensing and container APIs | Documented as the native path only; this build renders glass with `BlurView` on iOS and layered CSS on web, so it cannot call them |
+| HIG Motion | Brief, precise, purpose-driven, optional, cancelable | Every transition is interruptible; repeat taps are ignored, unmount cancels the flight |
+
+### 9.2 Before this phase
+
+- Each tab item animated its **own** capsule, then the old one disappeared: four
+  unrelated animations, no travelling shape.
+- The mini player only had a `pressedScale` (a shrunken card), with no material
+  response, and no relationship to Now Playing: `router.push` with a generic
+  stack transition.
+- Sheets used `animationType="fade"` — a backdrop dimming, not a surface forming.
+- Durations were literals (180/220/320ms) sprinkled per component with one easing;
+  there was no press/release distinction and no geometry transition anywhere.
+
+### 9.3 The motion architecture
+
+`packages/design-system/src/tokens/motion.ts` now separates **interaction
+classes** from **physical springs**, and adds glass press constants:
+
+| Class | Value | Use |
+| --- | ---: | --- |
+| `press` | 140ms | first response to touch |
+| `release` | 280ms | settling after release, artwork swap |
+| `tab` | 320ms | selection travel |
+| `morph` | 420ms | collapse, panel chrome |
+| `expand` | 520ms | mini player → Now Playing |
+| `menu` | 300ms | menus and popovers |
+| `page` | 320ms | route changes |
+
+Springs: `press {26, 360, .6}`, `settle {24, 220, .85}`, `travel {30, 200, 1}`,
+`expand {34, 180, 1}`. Glass: `glassPressedScale 0.985`,
+`glassSquash {1.008 / 0.982}`, `glassLift 1px`, `glassEnergy 1.45`.
+
+Every value above is consumed from the token file; `NowPlayingTransition` imports
+`motion.spring.expand` and `motion.morph` rather than carrying its own numbers.
+
+### 9.4 Bottom navigation: one travelling lens
+
+The bar measures each slot (`onLayout`) and keeps **one** `Animated.Value` that
+translates a single lens element to the active slot. Selection therefore travels
+as a continuous shape instead of cross-fading; a short `scaleX` swell (1 → 1.05)
+gives the lens a liquid give as it lands. Icons grow 0.96 → 1.06 and labels fade
+with selection, so nothing else in the bar moves. A second, separate touch lens
+(white, 42% light / 7.5% dark) appears under the finger on press and settles with
+`spring.settle`, so contact feedback and selection are never confused. Reduced
+motion sets the lens position directly.
+
+Measured lens offset (one rAF sample per frame while moving from Home to Browse):
+`0, 0.8, 7.2, 12.1, 20.2, 28.1, 36.3, 44.3, 50.1, 55.7, 59.4, 63.1, 67.2, 70.9,
+73.9, 76.4, 79.1, 81, 82.5, 83.7` px — a continuous, decelerating travel of
+~84px in ~20 frames (≈330ms), i.e. the token duration, with no jump.
+
+### 9.5 Mini player → Now Playing
+
+There is no shared-element API in expo-router/React Navigation, so this is
+implemented as measured shared geometry and described that way:
+
+1. On press, the mini artwork's window rectangle is the **origin**.
+2. The expanded cover flight is a single overlay artwork parked on that
+   rectangle, with `translate + uniform scale` only — the cover never distorts and
+   the motion stays compositor-friendly.
+3. The border radius is divided by the scale at each end (`9 / scale → 18`) so the
+   corner looks identical while the square grows.
+4. When Now Playing lays out, its hero measures itself; the overlay retargets and
+   springs to it (`spring.expand`), while the hero stays hidden until touchdown.
+   Parking the cover on the mini slot first is what prevents the artwork from
+   being missing at both ends between the press and the measurement.
+5. Collapse is the exact reverse (`motion.morph`), and only navigates back after
+   the cover has landed on the mini slot, so the mini player is not duplicated.
+
+The track title, controls and queue materialize underneath during the flight, so
+the transition says “same track, larger surface” rather than “new screen”.
+
+### 9.6 Materialization, queue and sheets
+
+The sheet no longer fades. The panel rises 12px and scales 0.965 → 1 on
+`easingBezier.materialize` while the scrim fades independently. The panel is
+deliberately **not** faded as a whole: `opacity < 1` on an ancestor destroys
+`backdrop-filter` on web and flickers a `UIVisualEffectView` on iOS, so the
+surface forms by geometry instead. The queue/lyrics panel inside Now Playing uses
+the same idea at a smaller scale (8px rise, 0.99 → 1) and the route itself uses a
+short fade so it does not slide out from under the artwork flight.
+
+### 9.7 Track changes
+
+The mini artwork cross-fades (0.4 → 1) and settles from 1.04 while the title
+swaps in place; both text lines are single-line, so no layout jumps. Nothing
+blocks the transport, and the swap runs on `release` (280ms).
+
+### 9.8 Measurements
+
+Captured with headless Chromium at 390 × 844 (DSF 2) over CDP: screencast frames
+for the videos, plus in-page `requestAnimationFrame` sampling for pacing.
+
+| Action | Frames | p50 | p95 | Max | Frames > 32ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tab travel (4 switches) | 187 | 17ms | 33ms | 133ms | 17 |
+| Open Now Playing | 113 | 17ms | 17ms | 33ms | 1 |
+| Collapse to mini player | 66 | 17ms | 67ms | 150ms | 8 |
+| Press mini player | 97 | 17ms | 33ms | 33ms | 10 |
+
+The expansion flight itself is smooth (1 long frame in ~2s); the long frames sit
+at the *state changes* — mounting the destination screen and remounting Home
+under the overlay at the end of the collapse. That is content mount cost, not
+transform cost, and it is the main open performance item.
+
+### 9.9 Native versus web
+
+| | Native (RN, iOS) | Web |
+| --- | --- | --- |
+| Material | `BlurView` (`UIVisualEffectView`) + painted layers | two-layer `backdrop-filter` + gradients |
+| Shared geometry | same measured-overlay technique (no `matchedGeometryTransition` in RN) | measured overlay |
+| Transform driver | native driver for press/tab/scaleX | JS style updates (web only) |
+| Radius animation | JS driver, because `borderRadius` is not native-animatable | same |
+| System APIs | `glassEffect` / `UIGlassEffect` are **not** used: they are SwiftUI/UIKit-only and this app's native layer is React Native | n/a |
+
+Neither side is claimed to be Apple's Liquid Glass renderer; both reproduce the
+motion language on top of a different material implementation.
+
+## 10. Known limitations
 
 - iOS was not built or run on this Windows host (no Xcode/simulator). The native
   `BlurView` fork compiles but was not visually verified against iOS 26.
@@ -356,3 +493,21 @@ displacement. Both are documented as such in `docs/design-system.md` and
   DOM bounds (`scrollWidth`, card and facts-column rectangles), not only pixels.
 - No audio playback verification was repeated in this design phase; no player
   engine code changed.
+
+Phase 12 adds these:
+
+- The Now Playing destination measures itself ~370ms after the press on this
+  build (route mount cost), so the cover holds on the mini slot before it flies.
+  It reads as a deliberate hold, but it is longer than a native morph.
+- The collapse is the least smooth step (p95 67ms, max 150ms) because Home is
+  remounting underneath the overlay.
+- The flight animates `borderRadius`, which forces the JS driver on native; the
+  transforms themselves are transform-only.
+- Scroll auto-minimisation of the bottom bar was intentionally **not**
+  implemented: it would compete with the tab lens and the mini player for the same
+  gesture, so the floating relationship is preserved statically instead.
+- Press feedback and the three required transitions were verified from captured
+  frames and rAF sampling in headless Chromium, not on a physical phone; the
+  tactile quality still needs one pass on device.
+- Reduced transparency was not re-toggled in this phase (the glass token layer did
+  not change); reduced motion **was** re-verified (see the Phase 12 QA index).

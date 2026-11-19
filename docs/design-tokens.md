@@ -226,17 +226,61 @@ an icon-only control with an accessible label.
 
 ## 9. Motion & opacity — `tokens/motion.ts`
 
-Durations: `instant 0 · fast 120 · base 180 · slow 260 · slower 420` ms.
-Scales: pressed `0.98`, hover `1.01`. Easing: standard `cubic-bezier(.2,0,0,1)`,
-emphasized `cubic-bezier(.3,0,0,1)`, decelerate `cubic-bezier(0,0,0,1)` (also
-available as bezier tuples for `Easing.bezier`). Shimmer cycle `1400ms`, spinner
-`900ms`.
+### 9.1 Interaction classes
+
+Durations are named after the gesture, not the component, so unrelated components
+that behave alike share timing:
+
+| Token | ms | Use |
+| --- | ---: | --- |
+| `press` | 140 | first response to touch |
+| `release` | 280 | settling after release, artwork swap |
+| `tab` | 320 | selection travel |
+| `morph` | 420 | collapse, panel chrome |
+| `expand` | 520 | mini player → Now Playing |
+| `menu` | 300 | menus and popovers |
+| `page` | 320 | route changes |
+
+Base scale: `instant 0 · fast 120 · base 180 · slow 260 · slower 420` ms.
+Scales: pressed `0.98`, hover `1.01`, glass pressed `0.985`.
+
+### 9.2 Springs
+
+Physical springs instead of pre-baked curves, because glass settles rather than
+eases:
+
+| Token | damping / stiffness / mass | Use |
+| --- | --- | --- |
+| `press` | 26 / 360 / 0.6 | press-in, fast and firm |
+| `settle` | 24 / 220 / 0.85 | release, panel rise, touch lens |
+| `travel` | 30 / 200 / 1 | tab lens travelling |
+| `expand` | 34 / 180 / 1 | mini player → Now Playing flight |
+
+Overshoot is clamped everywhere except the expansion, where a few pixels of
+settle keep the geometry connected.
+
+### 9.3 Glass interaction
+
+`glassPressedScale 0.985`, `glassSquash { x: 1.008, y: 0.982 }`, `glassLift 1px`,
+`glassEnergy 1.45` (specular/rim multiplier at full press). These are consumed by
+`useGlassPress` in `GlassSurface.shared.ts`; components pass `pressed` and never
+apply their own deformation.
+
+### 9.4 Easing
+
+Standard `cubic-bezier(.2,0,0,1)`, emphasized `cubic-bezier(.3,0,0,1)`,
+decelerate `cubic-bezier(0,0,0,1)`, materialize `cubic-bezier(.16,.84,.24,1)`
+(fast start, long soft landing). All are also available as bezier tuples for
+`Easing.bezier`. Shimmer `1400ms`, spinner `900ms`.
 
 Opacity: `full 1 · disabled .45 · disabledGlass .55 · muted .62 ·
 hoverOverlay .06 · pressedOverlay .10`.
 
-All animation is skipped or reduced when the OS requests reduced motion; the
-preference is exposed by `useReducedMotion()` from the theme provider. Reduced
+Every transition is interruptible: the Now Playing flight ignores repeat taps
+while `isNowPlayingTransitioning()` is true, and an unmount cancels it. All
+animation is skipped or reduced when the OS requests reduced motion; the
+preference is exposed by `useReducedMotion()` from the theme provider, and the
+motion store is told about it through `setNowPlayingMotionReduced`. Reduced
 transparency is exposed separately by `useReducedTransparency()`; it switches
 `GlassSurface` to its opaque fallback and is independent of motion.
 
