@@ -985,3 +985,38 @@ layer is opacity-only, so scrolling the chrome never re-runs a blur.
   could scroll for a screen without ever hiding the chrome. Movement under 4px
   is now treated as noise (`CHROME_DEADZONE`).
 
+## 15. A clean canvas and a neon bar
+
+Requested after 11.5: the page should be white or black and nothing else, and the
+tab bar should be neon.
+
+**The canvas.** `background` is now `#FFFFFF` / `#000000` and the two ambient
+accent washes behind `AppShell` are deleted. They existed to give a near-neutral
+page depth; on a pure canvas that job passes to the artwork inside each card.
+Deleting them also removes the last thing that could tint white into something
+that is not white. The cost is real: cards are `#FFFFFF` on `#FFFFFF`, so their
+separation now rests on `border` and the `surfaceMuted` insets alone.
+
+**The bar.** “Neon” cannot be a saturated fill over a white page: at the alpha a
+glass material can carry, violet over white lands on pale lilac, and pale lilac
+over a blurred list also fails text contrast. So the bar becomes a *tube*: a deep
+violet body (`neonBody`, 0.80 alpha) that light text holds on, a 1.2px `neon`
+ring, and an outer glow in the same hue. The glow sits on an unclipped wrapper —
+a shadow on the surface itself would be cut by its own `overflow: hidden` — and
+it is the glow, not the fill, that reads as neon.
+
+Selection is still one travelling lens. The lens keeps its clear sheen, and the
+18 × 2px rule under it switches from `accent` to `neon` with an 8px glow, so the
+bar still has exactly one moving light. Idle labels use `neonText`, the active
+one `neonActive`, and their halo flips to dark on the violet body.
+
+**What stays neutral.** The mini player and the desktop sidebar keep their
+materials: only the taskbar was asked for, and a second neon surface would stop
+the bar from being the single accent. It is the obvious next step if the two
+chrome surfaces start to look like they belong to different apps.
+
+**Limits.** Android has no coloured shadow, so there the bar is ring plus body
+with no glow. And the body now hides ~80% of the backdrop, so scrolling behind
+the bar reads as content passing behind a violet tube rather than as clear
+glass — which is the trade a neon bar makes.
+

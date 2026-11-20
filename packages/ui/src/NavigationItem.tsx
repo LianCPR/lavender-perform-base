@@ -17,6 +17,11 @@ export interface NavigationItemProps {
   layout?: 'row' | 'stacked';
   /** `minimal` quiets the active treatment for the desktop sidebar. */
   appearance?: 'default' | 'minimal';
+  /**
+   * `neon` inverts the foreground for the dark neon bar: light idle labels, a
+   * saturated selected label, and a dark halo instead of a white one.
+   */
+  tone?: 'material' | 'neon';
   onPress?: () => void;
   /** Lets the tab bar place its shared touch lens before the press resolves. */
   onPressIn?: () => void;
@@ -41,6 +46,7 @@ export function NavigationItem({
   collapsed = false,
   layout = 'row',
   appearance = 'default',
+  tone = 'material',
   onPress,
   onPressIn,
   onPressOut,
@@ -51,17 +57,27 @@ export function NavigationItem({
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
   const minimal = appearance === 'minimal';
+  const neon = tone === 'neon';
   // The selected tab's lens fades in and out instead of snapping, so moving
   // between tabs reads as one light traveling across the bar.
   const selection = useRef(new Animated.Value(active ? 1 : 0)).current;
   const foreground = active
-    ? minimal
-      ? theme.colors.accentText
-      : theme.colors.navActiveText
-    : theme.colors.navIdleText;
-  const activeBackground = minimal
-    ? theme.colors.accentSubtle
-    : theme.colors.navActiveBackground;
+    ? neon
+      ? theme.colors.neonActive
+      : minimal
+        ? theme.colors.accentText
+        : theme.colors.navActiveText
+    : neon
+      ? theme.colors.neonText
+      : theme.colors.navIdleText;
+  const activeBackground = neon
+    ? 'rgba(255, 255, 255, 0.10)'
+    : minimal
+      ? theme.colors.accentSubtle
+      : theme.colors.navActiveBackground;
+  // A halo works both ways: it holds the glyphs off a bright cover, and on the
+  // neon bar it is what keeps the light labels crisp against the violet body.
+  const haloColor = neon || theme.isDark ? 'rgba(0, 0, 0, 0.45)' : 'rgba(255, 255, 255, 0.55)';
 
   useEffect(() => {
     if (layout !== 'stacked') return;
@@ -106,7 +122,11 @@ export function NavigationItem({
               justifyContent: 'center',
               gap: theme.spacing.xs,
               overflow: 'hidden',
-              backgroundColor: hovered && !active ? theme.colors.hover : 'transparent',
+              backgroundColor: hovered && !active
+                ? neon
+                  ? 'rgba(255, 255, 255, 0.08)'
+                  : theme.colors.hover
+                : 'transparent',
               opacity: pressed ? 0.86 : 1,
             }}>
             {/* The selection lens belongs to the tab bar (one shared surface),
@@ -143,10 +163,8 @@ export function NavigationItem({
                   // halo is the closest a painted material gets to vibrancy: it
                   // holds the glyphs off the backdrop without adding a scrim or
                   // raising the glass tint.
-                  textShadowColor: theme.isDark
-                    ? 'rgba(0,0,0,0.45)'
-                    : 'rgba(255,255,255,0.55)',
-                  textShadowRadius: theme.isDark ? 6 : 8,
+                  textShadowColor: haloColor,
+                  textShadowRadius: neon || theme.isDark ? 6 : 8,
                   textShadowOffset: { width: 0, height: 0 },
                 }}>
                 {label}

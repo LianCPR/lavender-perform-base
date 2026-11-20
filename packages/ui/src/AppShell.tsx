@@ -8,9 +8,8 @@ import {
   usePathname,
   useRouter,
 } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { Animated, Platform, StyleSheet, View } from 'react-native';
+import { Animated, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandMark } from './BrandMark';
@@ -33,16 +32,6 @@ import { activeNavKey, APP_NAV_ITEMS, type NavItem } from './navigation';
 import { ScrollEdge } from './ScrollEdge';
 import { Text } from './Text';
 import { ThemeControl } from './ThemeControl';
-import { withAlpha } from './utils/color';
-
-const styles = StyleSheet.create({
-  backdrop: {
-    overflow: 'hidden',
-  },
-  glow: {
-    position: 'absolute',
-  },
-});
 
 export interface AppShellProps {
   children: ReactNode;
@@ -201,36 +190,10 @@ export function AppShell({ children, navItems = APP_NAV_ITEMS }: AppShellProps) 
       />
     ) : null;
 
-  const glowStrong = theme.isDark ? 0.09 : 0.08;
-  const glowSoft = theme.isDark ? 0.05 : 0.05;
-
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      {/* Ambient light: edge-free accent washes give the neutral canvas depth. */}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop]}>
-        <LinearGradient
-          colors={[
-            withAlpha(theme.colors.accentSoft, glowStrong),
-            withAlpha(theme.colors.accentSoft, glowStrong * 0.4),
-            withAlpha(theme.colors.accentSoft, 0),
-          ]}
-          locations={[0, 0.45, 1]}
-          start={{ x: 0.55, y: 0 }}
-          end={{ x: 0.45, y: 1 }}
-          style={[styles.glow, { left: 0, right: 0, top: 0, height: '46%' }]}
-        />
-        <LinearGradient
-          colors={[
-            withAlpha(theme.colors.accent, 0),
-            withAlpha(theme.colors.accent, glowSoft * 0.7),
-            withAlpha(theme.colors.accent, glowSoft),
-          ]}
-          locations={[0, 0.6, 1]}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
-          style={[styles.glow, { left: 0, right: 0, bottom: 0, height: '38%' }]}
-        />
-      </View>
+      {/* The canvas is plain white or plain black: no ambient wash, so artwork
+          is the only colour on the page and the neon chrome is the only light. */}
 
       <View style={{ flex: 1, flexDirection: showSidebar ? 'row' : 'column' }}>
         {showSidebar ? (
@@ -402,10 +365,6 @@ export function AppShell({ children, navItems = APP_NAV_ITEMS }: AppShellProps) 
                     items={navItems}
                     activeKey={activeKey}
                     onSelect={handleSelect}
-                    // The bar shares the mini player's ambient light, at a
-                    // fraction of its strength: the chrome reads as one material.
-                    tintColor={track ? theme.artwork[track.palette][1] : undefined}
-                    tintSecondary={track ? theme.artwork[track.palette][0] : undefined}
                   />
                 </Animated.View>
               ) : null}

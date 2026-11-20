@@ -1,7 +1,15 @@
 import { useReducedMotion, useTheme } from '@lavender/design-system';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Animated,
+  Easing,
+  Platform,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
 import { GlassSurface } from './GlassSurface';
 import { NavigationItem } from './NavigationItem';
@@ -11,12 +19,6 @@ export interface GlassTabBarProps {
   items: NavItem[];
   activeKey: string;
   onSelect: (item: NavItem) => void;
-  /**
-   * Ambient light from the playing cover. The bar only picks up its temperature,
-   * so the wash is held well below the mini player's.
-   */
-  tintColor?: string;
-  tintSecondary?: string;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -32,17 +34,14 @@ interface TabFrame {
  * than four separate highlights. The same idea is reproduced here with shared
  * geometry: the bar measures each tab once, then one indicator springs between
  * measured frames. It stretches slightly along the direction of travel so the
- * material reads as liquid in motion. The lens itself is clear glass — no fill
- * and no outline — so selection is carried by the active icon and label alone.
+ * material reads as liquid in motion.
+ *
+ * The bar is the one neon object in the app: a dark violet glass tube with a
+ * saturated ring, an outer glow and neon typography. The page behind it is
+ * plain white or plain black, so the bar is the only light on the canvas — the
+ * glow is the material's edge, not a decorative halo around a neutral pill.
  */
-export function GlassTabBar({
-  items,
-  activeKey,
-  onSelect,
-  tintColor,
-  tintSecondary,
-  style,
-}: GlassTabBarProps) {
+export function GlassTabBar({ items, activeKey, onSelect, style }: GlassTabBarProps) {
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
   const itemHeight = theme.layout.tabBarHeight - theme.spacing.sm;
@@ -121,23 +120,55 @@ export function GlassTabBar({
   const indicatorWidth = activeFrame?.width ?? 0;
 
   return (
-    <GlassSurface
-      material="navigation"
-      cornerRadius={theme.radius.pill}
-      // Floating chrome: on Android it samples the shell's shared blur target.
-      backdropBlur
-      tintColor={tintColor}
-      tintSecondary={tintSecondary}
-      tintOpacity={0.55}
+    <View
       style={[
-        {
+        { borderRadius: theme.radius.pill },
+        // The glow lives outside the clipped surface: a shadow on the glass
+        // itself would be cut off by its own `overflow: hidden`.
+        Platform.OS === 'web'
+          ? ({
+              boxShadow: `0 0 26px ${theme.colors.neonGlow}, 0 0 3px ${theme.colors.neon}`,
+            } as unknown as ViewStyle)
+          : {
+              shadowColor: theme.colors.neon,
+              shadowOpacity: 0.55,
+              shadowRadius: 24,
+              shadowOffset: { width: 0, height: 0 },
+            },
+        style,
+      ]}>
+      <GlassSurface
+        material="navigation"
+        cornerRadius={theme.radius.pill}
+        // Floating chrome: on Android it samples the shell's shared blur target.
+        backdropBlur
+        tintColor={theme.colors.neon}
+        tintOpacity={0.35}
+        style={{
           height: theme.layout.tabBarHeight,
           paddingHorizontal: theme.spacing.xs,
           justifyContent: 'center',
-        },
-        style,
-      ]}>
-      <View style={{ position: 'relative', height: itemHeight }}>
+        }}>
+        {/* Neon body: the tube itself, over the blurred backdrop and under every
+            control, so the icons never sit on a grey tint. */}
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.neonBody }]}
+        />
+        {/* Neon ring: the lit edge of the tube. */}
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              borderRadius: theme.radius.pill,
+              borderWidth: 1.2,
+              borderColor: theme.colors.neon,
+              opacity: 0.85,
+            },
+          ]}
+        />
+        <View style={{ position: 'relative', height: itemHeight }}>
         {/* Selection lens: clear glass. It carries no tint and no outline of its
             own — the active icon and label are the only lavender in the bar. */}
         {activeFrame ? (
@@ -188,8 +219,11 @@ export function GlassTabBar({
                 width: 18,
                 height: 2,
                 borderRadius: 1,
-                backgroundColor: theme.colors.accent,
-                opacity: 0.85,
+                backgroundColor: theme.colors.neon,
+                opacity: 0.9,
+                ...(Platform.OS === 'web'
+                  ? ({ boxShadow: `0 0 8px ${theme.colors.neonGlow}` } as unknown as ViewStyle)
+                  : null),
               }}
             />
           </Animated.View>
@@ -208,7 +242,7 @@ export function GlassTabBar({
               borderRadius: theme.radius.pill,
               backgroundColor: theme.isDark
                 ? 'rgba(255,255,255,0.075)'
-                : 'rgba(255,255,255,0.42)',
+                : 'rgba(255,255,255,0.16)',
               opacity: press,
               transform: [
                 {
@@ -250,6 +284,7 @@ export function GlassTabBar({
                 onPress={() => onSelect(item)}
                 onPressIn={() => setPressedKey(item.key)}
                 onPressOut={() => setPressedKey((current) => (current === item.key ? null : current))}
+                tone="neon"
                 accessibleIndex={index + 1}
                 accessibleCount={items.length}
               />
@@ -257,6 +292,7 @@ export function GlassTabBar({
           ))}
         </View>
       </View>
-    </GlassSurface>
+      </GlassSurface>
+    </View>
   );
 }

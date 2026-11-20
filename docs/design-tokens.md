@@ -29,7 +29,7 @@ never page backgrounds.
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| `background` | `#FAFAFA` | `#17171A` |
+| `background` | `#FFFFFF` | `#000000` |
 | `backgroundElevated` | `#FFFFFF` | `#303036` |
 | `surface` | `#FFFFFF` | `#242428` |
 | `surfaceMuted` | `#F2F1F4` | `#2A2A30` |
@@ -56,6 +56,11 @@ never page backgrounds.
 | `navActiveBackground` | purple 24% | pink 24% |
 | `navActiveText` | `#6A2D78` | `#F4B8EE` |
 | `navIdleText` | `#635E6A` | `#C2BCCB` |
+| `neon` | `#C24BFF` | `#D96BFF` |
+| `neonGlow` | `#C24BFF` 55% | `#D96BFF` 62% |
+| `neonBody` | `rgba(26,5,40,.80)` | `rgba(10,1,16,.78)` |
+| `neonText` | `#F3E4FF` | `#EADDFF` |
+| `neonActive` | `#E6A1FF` | `#F4BAFF` |
 | `hover` | `rgba(27,25,32,.045)` | `rgba(255,255,255,.06)` |
 | `pressed` | `rgba(27,25,32,.075)` | `rgba(255,255,255,.10)` |
 | `focusRing` | `#A7819A` | `#EABEDF` |

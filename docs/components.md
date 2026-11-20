@@ -162,6 +162,14 @@ over a dark cover. Pressed tabs scale to 0.94 and dim slightly.
 The whole bar uses the `navigation` glass material and does not run the hover
 sweep.
 
+The bar is the only neon object in the app. Over the material it paints a
+`neonBody` fill, a 1.2px `neon` ring, and an outer glow (`boxShadow` on web, a
+`neon`-coloured shadow on iOS); the glow sits on an unclipped wrapper because the
+surface itself is `overflow: hidden`. Icons and labels switch to `neonText`, the
+selected one to `neonActive`, and the selection rule is `neon` with a small glow.
+The page behind it is plain white or black, so the bar is the only light on the
+canvas.
+
 Navigation items are data (`NavItem` in `navigation.ts`), so routes stay owned by
 the apps. `activeNavKey(pathname)` maps a pathname to the active key.
 

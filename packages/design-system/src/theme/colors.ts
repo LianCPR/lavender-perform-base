@@ -56,6 +56,20 @@ export interface ThemeColors {
   navActiveText: string;
   navIdleText: string;
 
+  /**
+   * Neon chrome. One saturated family used only by the tab bar: the ring, the
+   * glow, the selected label and the selection rule.
+   */
+  neon: string;
+  /** The same hue at glow strength, for the shadow around the bar. */
+  neonGlow: string;
+  /** Body fill of the neon bar. Dark enough that light text holds on it. */
+  neonBody: string;
+  /** Idle icon/label on the neon bar. */
+  neonText: string;
+  /** Selected icon/label on the neon bar. */
+  neonActive: string;
+
   // Interaction states
   /** Neutral hover wash for rows and cards. */
   hover: string;
@@ -75,7 +89,7 @@ export interface ThemeColors {
 }
 
 export const lightColors: ThemeColors = {
-  background: '#FAFAFA',
+  background: '#FFFFFF',
   backgroundElevated: neutral[0],
   surface: neutral[0],
   surfaceMuted: '#F2F1F4',
@@ -111,6 +125,12 @@ export const lightColors: ThemeColors = {
   navActiveText: '#6A2D78',
   navIdleText: '#635E6A',
 
+  neon: '#C24BFF',
+  neonGlow: 'rgba(194, 75, 255, 0.55)',
+  neonBody: 'rgba(26, 5, 40, 0.80)',
+  neonText: '#F3E4FF',
+  neonActive: '#E6A1FF',
+
   hover: 'rgba(167, 129, 154, 0.075)',
   pressed: 'rgba(167, 129, 154, 0.13)',
   focusRing: brand.dustyRose,
@@ -124,7 +144,7 @@ export const lightColors: ThemeColors = {
 };
 
 export const darkColors: ThemeColors = {
-  background: '#17171A',
+  background: '#000000',
   backgroundElevated: '#303036',
   surface: '#242428',
   surfaceMuted: '#2A2A30',
@@ -159,6 +179,12 @@ export const darkColors: ThemeColors = {
   navActiveBackground: 'rgba(230, 150, 225, 0.24)',
   navActiveText: '#F4B8EE',
   navIdleText: '#C2BCCB',
+
+  neon: '#D96BFF',
+  neonGlow: 'rgba(217, 107, 255, 0.62)',
+  neonBody: 'rgba(10, 1, 16, 0.78)',
+  neonText: '#EADDFF',
+  neonActive: '#F4BAFF',
 
   hover: 'rgba(255, 255, 255, 0.06)',
   pressed: 'rgba(255, 255, 255, 0.1)',
