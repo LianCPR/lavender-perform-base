@@ -8,7 +8,8 @@ import { ShowcaseSection, SpecimenLabel } from './ShowcaseSection';
 
 const VARIANTS: { variant: GlassVariant; label: string; usage: string }[] = [
   { variant: 'subtle', label: 'Subtle', usage: 'Chips, fields, dense list panels' },
-  { variant: 'standard', label: 'Standard', usage: 'Default panels and station rows' },
+  { variant: 'regular', label: 'Regular', usage: 'Default panels and station rows' },
+  { variant: 'clear', label: 'Clear', usage: 'Floating rails, light secondary chrome' },
   { variant: 'prominent', label: 'Prominent', usage: 'Player, overlays, modal chrome' },
 ];
 
@@ -19,7 +20,7 @@ export function GlassSection() {
   return (
     <ShowcaseSection
       title="Liquid Glass"
-      description="Three intentional variants, each a blur + tint + edge + sheen stack. Glass is only used for navigation, floating controls, players and selected surfaces — never for every card.">
+      description="Four variants over six materials, each a blur + tint + graded rim + sheen stack. Glass is only used for navigation, floating controls, players and selected surfaces — never for every card.">
       <View style={{ gap: theme.spacing.md }}>
         <LinearGradient
           colors={theme.artwork.lavender}

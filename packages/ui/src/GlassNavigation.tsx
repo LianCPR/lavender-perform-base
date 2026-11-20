@@ -146,9 +146,16 @@ export function GlassNavigation({
     );
   }
 
+  // No `backdropBlur`: the rail sits beside the route content, over the shell
+  // background, so there is nothing behind it for Android to sample. It keeps
+  // the tint-only material instead of asking for a blur that cannot render.
+  //
+  // `clear` rather than `navigation`: nothing scrolls under this rail, so the
+  // lightest transmission is the honest material here — the ambient wash stays
+  // visible through it instead of being covered by chrome-weight tint.
   return (
     <GlassSurface
-      material="navigation"
+      material="clear"
       cornerRadius={theme.radius.glass}
       style={[
         { paddingVertical: theme.spacing.md, paddingHorizontal: collapsed ? 8 : 10 },

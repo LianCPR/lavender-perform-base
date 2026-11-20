@@ -1,7 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "noEmit": true
+    "noEmit": true,
+    // The motion model has a Node test; it never ships in the bundle.
+    "types": ["node"]
   },
   "include": ["src"]
 }

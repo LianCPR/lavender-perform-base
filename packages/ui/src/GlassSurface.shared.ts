@@ -1,5 +1,6 @@
 import {
   glassVariantMaterial,
+  scaleAlpha,
   type GlassMaterialKey,
   type GlassVariant,
   type Theme,
@@ -45,10 +46,22 @@ export interface GlassSurfaceProps extends ViewProps {
    */
   tintSecondary?: string;
   /**
+   * Multiplier on the artwork wash (default 1). Chrome keeps it low: navigation
+   * should pick up the cover's temperature, not wear its colour.
+   */
+  tintOpacity?: number;
+  /**
    * Drives the Liquid Glass press response: the surface squashes, lifts and
    * energizes from within, then settles. Owned by the interactive parent.
    */
   pressed?: boolean;
+  /**
+   * Sample the shell's shared backdrop on Android (the tab bar, the mini
+   * player). Only for chrome that floats *above* the content, never for glass
+   * rendered inside it: a surface inside the blur target would capture itself.
+   * Ignored on iOS and web, which blur the real backdrop without a target.
+   */
+  backdropBlur?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -61,9 +74,9 @@ export function resolveGlassMaterial(
 }
 
 /**
- * Luminous rim overlay for native, where the backdrop cannot be re-sampled at a
- * thinner edge: a 1px bevel painted inside the shape stands in for the light
- * concentrating along the refraction band.
+ * Base rim silhouette for native, where the backdrop cannot be re-sampled at a
+ * thinner edge. Deliberately dim: `GlassOptics` paints the graded light on top,
+ * so a full-strength border here would double the edge into a white outline.
  */
 export function glassSurfaceRim(
   theme: Theme,
@@ -78,7 +91,9 @@ export function glassSurfaceRim(
     bottom: 0,
     borderRadius: cornerRadius,
     borderWidth: 1,
-    borderColor: theme.glass[material].rimLight,
+    // Only the base silhouette: the graded rim above it carries the light, so a
+    // full-strength border here would double the edge into a white outline.
+    borderColor: scaleAlpha(theme.glass[material].rimLight, 0.28),
   };
 }
 
@@ -162,6 +177,12 @@ export function useGlassPress(pressed: boolean, reducedMotion: boolean) {
     ],
     /** Specular energy: light rising inside the material on contact. */
     glowOpacity: value.interpolate({ inputRange: [0, 1], outputRange: [0, 0.22] }),
+    /**
+     * Painted rim intensity. Resting glass is lit at 90%; contact takes it to
+     * full strength, which reads as the material catching the light rather than
+     * as a highlight being switched on.
+     */
+    highlightOpacity: value.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }),
   };
 }
 

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useBreakpoint } from './hooks/useBreakpoint';
+import { useChromeScrollSource } from './motion/ChromeScroll';
 import { Text } from './Text';
 
 export interface ScreenProps {
@@ -24,9 +25,13 @@ export function Screen({ eyebrow, title, subtitle, actions, children, contentSty
   const breakpoint = useBreakpoint();
   const isCompact = breakpoint === 'compact';
   const gutter = theme.layout.gutter[breakpoint];
+  // The only vertical scroll container a screen has. It feeds the shell's
+  // chrome collapse; horizontal rails below keep their own handlers.
+  const chromeScroll = useChromeScrollSource();
 
   return (
     <ScrollView
+      {...chromeScroll}
       style={styles.fill}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={[

@@ -9,16 +9,18 @@ import {
   useRouter,
 } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandMark } from './BrandMark';
 import { IconButton } from './buttons/IconButton';
+import { GlassBlurContent } from './GlassBlurTarget';
 import { GlassMiniPlayer } from './GlassMiniPlayer';
 import { GlassNavigation, NavigationFooterLink } from './GlassNavigation';
 import { GlassTabBar } from './GlassTabBar';
 import { useBreakpoint } from './hooks/useBreakpoint';
+import { resetChromeScroll, useChromeCollapsed } from './motion/ChromeScroll';
 import {
   beginNowPlayingExpansion,
   isNowPlayingTransitioning,
@@ -28,6 +30,7 @@ import {
   setNowPlayingMotionReduced,
 } from './motion/NowPlayingTransition';
 import { activeNavKey, APP_NAV_ITEMS, type NavItem } from './navigation';
+import { ScrollEdge } from './ScrollEdge';
 import { Text } from './Text';
 import { ThemeControl } from './ThemeControl';
 import { withAlpha } from './utils/color';
@@ -55,6 +58,10 @@ export interface AppShellProps {
  *
  * The route content itself is provided by the app (Expo Router `<Stack />`), so
  * the same shell serves the iOS app and the responsive web app.
+ *
+ * The route content is also the Android blur target (`GlassBlurContent`), which
+ * is why floating chrome is rendered outside it: a surface inside its own target
+ * would blur itself. Chrome opts in through `GlassSurface`'s `backdropBlur`.
  */
 export function AppShell({ children, navItems = APP_NAV_ITEMS }: AppShellProps) {
   const theme = useTheme();
@@ -65,6 +72,7 @@ export function AppShell({ children, navItems = APP_NAV_ITEMS }: AppShellProps) 
   const player = usePlayer();
   const library = useLibrary();
   const reducedMotion = useReducedMotion();
+  const chromeScrollCollapsed = useChromeCollapsed();
 
   // Motion preference is read once here and published to the transition store,
   // which is a plain module: it cannot call hooks itself.
@@ -91,6 +99,33 @@ export function AppShell({ children, navItems = APP_NAV_ITEMS }: AppShellProps) 
   // Floating chrome shares one baseline inset so the tab bar and the mini
   // player above it keep a deliberate 8px gap on phones and inside safe areas.
   const chromeBottom = insets.bottom + theme.spacing.md;
+  // Floating chrome minimises while the reader scrolls down and returns on the
+  // way back up. Only the phone layout has chrome over scrolling content, and
+  // Now Playing owns the whole screen, so neither state applies there.
+  const chromeCollapsed =
+    chromeScrollCollapsed && breakpoint === 'compact' && !isNowPlaying;
+  const collapse = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (reducedMotion) {
+      collapse.setValue(chromeCollapsed ? 1 : 0);
+      return;
+    }
+    const animation = Animated.spring(collapse, {
+      toValue: chromeCollapsed ? 1 : 0,
+      overshootClamping: true,
+      useNativeDriver: Platform.OS !== 'web',
+      ...(chromeCollapsed ? theme.motion.spring.settle : theme.motion.spring.press),
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [chromeCollapsed, collapse, reducedMotion, theme.motion.spring]);
+
+  // A route change or a breakpoint change always starts expanded: a screen must
+  // never open with its navigation already hidden by the previous screen.
+  useEffect(() => {
+    resetChromeScroll();
+  }, [breakpoint, pathname]);
 
   const handleSelect = useCallback(
     (item: NavItem) => {
@@ -132,8 +167,9 @@ export function AppShell({ children, navItems = APP_NAV_ITEMS }: AppShellProps) 
   // The full Now Playing view owns playback controls; a second floating player
   // there would cover its transport row, so it is suppressed on that route.
   const miniPlayer = track && !isNowPlaying ? (
-      <GlassMiniPlayer
-        title={track.title}
+                  <GlassMiniPlayer
+              collapsed={chromeCollapsed}
+              title={track.title}
         artist={track.artistName}
         palette={track.palette}
         isPlaying={player.isPlaying}
@@ -278,9 +314,15 @@ export function AppShell({ children, navItems = APP_NAV_ITEMS }: AppShellProps) 
             </View>
           ) : null}
 
-          <View style={{ flex: 1 }}>
+          {/*
+            The route content is the Android blur target. Everything that floats
+            above it (mini player, tab bar, artwork overlay) is rendered outside
+            this subtree, because a surface inside its own target would blur
+            itself instead of the page.
+          */}
+          <GlassBlurContent style={{ flex: 1 }} background={theme.colors.background}>
             <NavigationThemeProvider value={navigationTheme}>{children}</NavigationThemeProvider>
-          </View>
+          </GlassBlurContent>
 
           {showSidebar ? (
             <View
@@ -295,31 +337,77 @@ export function AppShell({ children, navItems = APP_NAV_ITEMS }: AppShellProps) 
             </View>
           ) : (
             <>
+              {/* Content dissolves into the chrome instead of being cut by it.
+                  Only painted where floating chrome exists: never on desktop. */}
+              <ScrollEdge
+                opacity={collapse.interpolate({ inputRange: [0, 1], outputRange: [1, 0.55] })}
+                height={
+                  chromeBottom +
+                  theme.layout.tabBarHeight +
+                  theme.layout.miniPlayerHeight +
+                  theme.spacing.lg
+                }
+                style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}
+              />
               {miniPlayer ? (
-                <View
+                <Animated.View
                   pointerEvents="box-none"
                   style={{
                     position: 'absolute',
                     left: theme.spacing.md,
                     right: theme.spacing.md,
                     bottom: chromeBottom + theme.layout.tabBarHeight + theme.spacing.sm,
+                    // When the bar leaves, the player docks into its place rather
+                    // than floating over a gap: transport stays reachable at the
+                    // edge of the screen while the reader scrolls.
+                    transform: [
+                      {
+                        translateY: collapse.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [0, theme.layout.tabBarHeight + theme.spacing.sm],
+                        }),
+                      },
+                    ],
                   }}>
                   {miniPlayer}
-                </View>
+                </Animated.View>
               ) : null}
               {/* Now Playing is a full-screen listening view on phones: its
                   transport row needs the space the floating tab bar would
                   cover, and the screen provides its own way back. */}
               {!isNowPlaying ? (
-                <View
+                <Animated.View
+                  pointerEvents={chromeCollapsed ? 'none' : 'box-none'}
+                  aria-hidden={chromeCollapsed}
+                  accessibilityElementsHidden={chromeCollapsed}
+                  importantForAccessibility={
+                    chromeCollapsed ? 'no-hide-descendants' : 'auto'
+                  }
                   style={{
                     position: 'absolute',
                     left: theme.spacing.md,
                     right: theme.spacing.md,
                     bottom: chromeBottom,
+                    opacity: collapse.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+                    transform: [
+                      {
+                        translateY: collapse.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [0, theme.layout.tabBarHeight + chromeBottom + theme.spacing.xl],
+                        }),
+                      },
+                    ],
                   }}>
-                  <GlassTabBar items={navItems} activeKey={activeKey} onSelect={handleSelect} />
-                </View>
+                  <GlassTabBar
+                    items={navItems}
+                    activeKey={activeKey}
+                    onSelect={handleSelect}
+                    // The bar shares the mini player's ambient light, at a
+                    // fraction of its strength: the chrome reads as one material.
+                    tintColor={track ? theme.artwork[track.palette][1] : undefined}
+                    tintSecondary={track ? theme.artwork[track.palette][0] : undefined}
+                  />
+                </Animated.View>
               ) : null}
             </>
           )}

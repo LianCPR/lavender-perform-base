@@ -334,7 +334,7 @@ modes. See `docs/qa/phase11/README.md` for the full index.
 
 ### 8.4 Native and web are different materials
 
-iOS renders Liquid Glass with `glassEffect`, which lenses the backdrop per
+iOS 26 renders Liquid Glass with `glassEffect`, which lenses the backdrop per
 pixel. This app uses `expo-blur` (`UIVisualEffectView`) natively and layered
 `backdrop-filter` on web. Neither is `glassEffect`: the native side is a system
 *standard material* with the design's layers painted on top, and the web side is
@@ -504,10 +504,484 @@ Phase 12 adds these:
 - The flight animates `borderRadius`, which forces the JS driver on native; the
   transforms themselves are transform-only.
 - Scroll auto-minimisation of the bottom bar was intentionally **not**
-  implemented: it would compete with the tab lens and the mini player for the same
-  gesture, so the floating relationship is preserved statically instead.
+  implemented in this phase: it would have competed with the tab lens and the mini
+  player for the same gesture, so the floating relationship was preserved
+  statically. Phase 11.3 (below) added it as a shell-level state instead of a
+  gesture, because the brief requires it.
 - Press feedback and the three required transitions were verified from captured
   frames and rAF sampling in headless Chromium, not on a physical phone; the
   tactile quality still needs one pass on device.
 - Reduced transparency was not re-toggled in this phase (the glass token layer did
   not change); reduced motion **was** re-verified (see the Phase 12 QA index).
+
+## 11. Phase 11.1 — glass foundation repair (19 November 2026)
+
+An audit of the Phase 11 foundation rather than a new design pass. No playback,
+routing, data or layout behaviour changed; the responsive tiers, tokens and
+component APIs are the same. Evidence: `docs/qa/phase11.1/`.
+
+### 11.1 Root causes
+
+| # | Root cause | Consequence |
+| --- | --- | --- |
+| 1 | `expo-blur` 58 defaults `blurMethod` to `'none'`, and `GlassSurface` never passed it | **Android rendered no blur at all.** Every surface was an empty `BlurView` plus painted tint, sheen and bevel — 100% paint, no material |
+| 2 | `dimezisBlurView` also requires a `blurTarget` ref; nothing in the tree mounted a `BlurTargetView` | Even with the method set, the native layer falls back to `none` and warns. Android had no backdrop to sample |
+| 3 | Chrome body blur was 26–28px | Text scrolling under the tab bar and mini player stayed **readable** through them (`Blue Hour` under the bar in the Phase 11 captures). The glass read as a translucent wash, not a material |
+| 4 | `borderRadius` was only on the rounded parent | `expo-blur` clips the native layer with the radii passed to `BlurView` itself; Android blur corners could be square |
+| 5 | `intensity` was documented as one 0–100 number | It means three different things: an iOS material fraction, an Android dp radius (÷4), and nothing on web. The token hierarchy was right; the units were undocumented |
+
+### 11.2 What changed, per platform
+
+**Android — blur now exists.** `AppShell` wraps the route content in one
+`BlurTargetView` (`GlassBlurContent`, `packages/ui/src/GlassBlurTarget.tsx`),
+whose ref lives in a module-level store (`glassBlurTarget`, the same pattern as
+the Now Playing transition). Floating chrome opts in with
+`backdropBlur` (`GlassTabBar`, `GlassMiniPlayer`); `GlassSurface` then passes
+`blurMethod="dimezisBlurViewSdk31Plus"` and the target. Design decisions that
+come from the native API:
+
+- **One target, not one per surface** — a frame costs one capture.
+- **Chrome lives outside the target.** A `BlurView` inside its own target would
+  be captured into its own backdrop, so content-level glass (chips, fields, icon
+  buttons), the tablet rail and modal overlays keep the tint-only material.
+- **The target has an opaque base** (`theme.colors.background`). Route content is
+  mostly transparent, and transparent pixels come back as a transparent blur —
+  i.e. sharp content showing through the bar.
+- **`sdk31Plus`, not `dimezisBlurView`.** RenderNode blur (Android 12+) is the
+  efficient path; Android 11 and older keep the documented tint fallback instead
+  of the RenderScript penalty.
+- Modal overlays (`Sheet`, track options) stay tint-only: on Android they render
+  in a separate dialog window, and their backdrop is the page behind that window.
+
+**iOS — audited, deliberately unchanged.** `BlurView` is a
+`UIVisualEffectView` whose `intensity` is the `fractionComplete` of a linear
+`UIViewPropertyAnimator` (so `62` = 62% of a system material) and whose `tint`
+maps to `UIBlurEffect.Style`. It is a real system material, but not
+`UIGlassEffect`: no lensing, no displacement. `expo-glass-effect` 58.0.5 is the
+only route to true iOS 26 glass in this stack (present in `node_modules` as a
+transitive dependency of `expo-router`, iOS-only, works in Expo Go on iOS 26). It
+was **not** adopted in this pass: it needs a native build to verify, and our own
+body tint, bloom and bevel would double-treat a material that already renders
+its own light. The fallback path is unchanged and covered: iOS 16.4+ (SDK 58's
+minimum) gets `BlurView`; iOS 26 gets the refreshed system material; reduced
+transparency gets the opaque panel.
+
+**Web — the layer stack is unchanged; chrome now blurs like chrome.**
+`navigation` 28 → 40px, `player` 26 → 38px, `overlay` 30 → 40px, with the rim
+band raised from 4 → 6px (5px for overlays) so the edge stays optically thinner
+than the body. Content glass (12–20px) is untouched: chips and fields sit over
+small, local backdrops and were already correct. The two-layer `backdrop-filter`
+approximation, the paint order and every gradient are exactly as Phase 11
+verified them; only the blur radii moved.
+
+### 11.3 Verification actually performed
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` (all 11 workspaces) | pass |
+| `eslint packages/ui/src packages/design-system/src` | pass, no warnings |
+| `npm run build:web` (`expo export --platform web`) | pass |
+| `npm test` — backend, providers, personalization | **38 tests, 0 failures** |
+| 390×844 dark, top of Home | captured |
+| 390×844 light, scrolled under chrome | captured |
+| 390×844 dark, scrolled under chrome | captured |
+| Console + network on the rebuilt export | no console errors; no failed requests |
+| `backdropBlur` leaking to the DOM | 0 elements (web variant destructures it) |
+
+What the captures show: at 40px the tab bar and the mini player no longer let
+list text read through them in either scheme, while artwork still colours the
+material — e.g. the pink cover under the dark player, the lavender wash at the
+light player's leading edge.
+
+### 11.4 What this phase did **not** verify
+
+- No Android device or emulator on this host: the `BlurTargetView` path is
+evidence-checked against `expo-blur` 58's own Kotlin and documented API, not run.
+  Its layout behaviour, the RenderNode capture while scrolling, and the opaque
+  target base need one pass on hardware.
+- No iOS build (no Xcode): the native material and the `GlassSurface` layer stack
+  on top of it remain type-checked only.
+- Blur cost on Android (one capture per frame for a scrolling target) was not
+  measured. If it shows up, the cheapest lever is the existing material split:
+  `sdk31Plus` already limits it to Android 12+, and the tab bar and player are
+  the only two surfaces that sample the target.
+- Reduced transparency was not re-toggled (its code path did not change); the
+  ambient accent wash is not part of the Android sampled backdrop.
+
+### 11.5 Before Phase 11.2
+
+1. Run the app on one Android 12+ device and one iOS 26 device: confirm the tab
+   bar and mini player blur live content while scrolling, that corners are
+   round, and that the tint-only rail and sheets still read as one material.
+2. Decide on `expo-glass-effect` for iOS 26. If adopted, it should *replace* the
+   body tint/sheen/bevel on iOS 26 only — not stack with them — which is a design
+   decision, not a dependency change.
+3. If Android blur costs too much while a list scrolls, the alternative is
+   blurring only when the chrome is over artwork (the player) and keeping the tab
+   bar tint-only; measure before choosing.
+
+## 12. Phase 11.2 — advanced material and optics (19 November 2026)
+
+A material pass on top of the Phase 11.1 foundation. No layout, playback,
+routing, provider or breakpoint behaviour changed; desktop keeps its solid
+Minimal Premium chrome. Evidence: `docs/qa/phase11.2/` (six before/after
+captures at 390×844, 834×1112 and 1280×832, light and dark, 2× DPR).
+
+### 12.1 What the material was missing
+
+| Problem | Why it mattered |
+| --- | --- |
+| The rim was **uniform**: one `rimLight` inset on each edge plus a 1px border | Every edge was equally bright, so the surface read as *drawn* rather than *lit*. Both platforms shared the flatness |
+| No corner treatment | Real glass is hottest where two curves meet; ours had the same value at the corners as mid-edge |
+| The top edge was one line with no falloff | A hard 1px white step is the classic tell of CSS glass |
+| Chrome saturation was 215–220% | Over a grid of saturated covers the bar pulled the artwork through as a pink-to-green rainbow — “strong pink gradients as the main material”, exactly what the brief forbids |
+| The light-mode rail and player were white slabs | `navigation` tint at 0.34 over a near-white page has nothing to transmit |
+| Only three variants, all opaque-ish | No material for a surface that should show its backdrop and little else |
+| Press only moved pixels | The rim did not answer contact, so the material felt inert |
+
+### 12.2 The optical rim
+
+`GlassOptics` (`packages/ui/src/GlassOptics.tsx` / `.web.tsx`) paints one light
+source above the surface, from colours the material already owns:
+
+1. **Top line** — 1px, brightest between 30% and 68%, fading to 7% of that value
+   before each corner. It never spans edge to edge at full strength.
+2. **Top lip** — 2px directly beneath it, resolving into the body instead of
+   ending in a step.
+3. **Side lines** — 1px, starting under the top bevel and gone by 58% height on
+   chrome. The right side is 66% of the left, because the light comes from the
+   upper left.
+4. **Bottom caustic** — 1px from the material's `caustic`, strongest just past
+   the middle, where light exits the material.
+5. **Corner glints** — two 36px gradients clipped by the surface radius, at a
+   fraction of `rimLight` so the corners read hotter than the edges.
+6. **Silhouette** — the old full-strength border dropped to 28%, purely to keep
+   the shape readable against similar values.
+
+Everything derives from `rimLight` / `caustic` through `scaleAlpha()`, so there
+is not one new literal colour in the component. The grade (`chip`, `panel`,
+`chrome`) is a material property; a 34px icon button paints three thin layers,
+chrome paints seven.
+
+Press takes the whole rim from 90% to 100% opacity (`useGlassPress`'s
+`highlightOpacity`). The rim is decorative, so opacity is allowed; the material
+itself is still never faded below 1.
+
+### 12.3 Variants
+
+`GlassVariant` is now `subtle · regular · clear · prominent`, with `standard`
+kept as an alias of `regular` so existing callers keep working. `clear` is a new
+material — 0.17 light / 0.22 dark tint, 26px blur, chrome optics — for glass that
+sits *beside* content rather than over it. The tablet rail now uses it: nothing
+scrolls under that rail, so covering the ambient wash with chrome-weight tint was
+never buying legibility, only weight.
+
+Chrome saturation came down (navigation 215 → 180 light, player 220 → 190) while
+the tint and the top sheen went up slightly (0.16 → 0.22 navigation highlight).
+Over saturated artwork the bar now resolves to a soft neutral with a coloured
+cast instead of a rainbow, and the top edge catches light the way the brief asks.
+
+### 12.4 Platform differences
+
+| | Web | Native (iOS / Android) |
+| --- | --- | --- |
+| Rim | CSS `linear-gradient` / `radial-gradient` per edge | `LinearGradient` per edge, same geometry |
+| Corner glint | true radial, clipped by the radius | diagonal wash from the corner (a radial is not available without another view) |
+| Body | two `backdrop-filter` layers (rim band + body) | `UIVisualEffectView` on iOS; `BlurTargetView`-backed RenderNode blur on Android 12+, tint fallback below |
+| Refraction | simulated: a clearer, more saturated 5–6px band plus a compression lip. **No displacement** | not simulated at all; the system material and painted layers stand in |
+
+Android's Phase 11.1 target wiring is untouched: the tab bar and mini player
+still sample the route content through `dimezisBlurViewSdk31Plus`, and the new
+optics add paint, not another blur region.
+
+### 12.5 Cost
+
+No new blur regions, no animation loops, no `Animated` value per layer. The
+optics are static views (3 layers on chips, 7 on chrome, at most five surfaces on
+a phone) and the only animated property is one opacity, already driven by the
+press spring that existed. Reduced motion and reduced transparency behave exactly
+as before; the opaque fallback skips the optics entirely.
+
+### 12.6 Verification
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` (all workspaces) | pass |
+| `eslint .` | pass |
+| `npm run build:web` | pass |
+| `npm test` | 38 tests, 0 failures |
+| 390 × 844 light/dark | captured before + after |
+| 834 × 1112 light/dark | captured before + after — the rail is measurably lighter and reads as glass over the wash |
+| 1280 × 832 light/dark | captured before + after — **unchanged**: solid sidebar, solid desktop player |
+
+### 12.7 Limitations
+
+- iOS and Android were not built or run here; the native optics are type-checked
+  and structurally identical to the web version, but the corner glint is a
+  diagonal approximation and has not been seen on a device.
+- Web still cannot displace a backdrop. The band and lip are an optical *cue*,
+  not refraction, and are not described as such.
+- `clear` on the tablet rail is a subtle change in light mode (a near-white
+  backdrop has little to transmit) and a clearer one in dark mode.
+- Over very busy artwork the bar still carries strong colour; the tint lowers it
+  but cannot neutralise it without turning into a grey slab.
+
+## 13. Phase 11.3 — scroll-linked chrome, edge fade, increased contrast (19 November 2026)
+
+This phase closes the three brief items the earlier phases left open. No material,
+layout, playback, routing or provider behaviour changed: the Phase 11.1 Android
+blur target and every Phase 11.2 optic are untouched, and desktop/tablet chrome is
+pixel-identical. Evidence: `docs/qa/phase11.3/`.
+
+### 13.1 What was still missing
+
+| Brief item | State before this phase |
+| --- | --- |
+| §4 "Support scroll-down minimization and scroll-up restoration" | Not implemented; Phase 12 documented it as deliberately omitted |
+| §5 "When the taskbar minimizes, the mini player transitions into a compact layout" | There was no minimised state to react to |
+| §7 Scroll edge effects | Content passed under the bar with no transition, only the glass itself |
+| §10 "Support increased contrast" | Reduced motion and reduced transparency existed; contrast did not |
+
+### 13.2 Scroll-driven chrome
+
+`motion/ChromeScroll.ts` is a module-level store, the same pattern as the Now
+Playing transition, so no provider is needed in three apps. `Screen` is the one
+vertical scroll container every route uses, so it publishes the offset there and
+nothing else in the app had to learn about scrolling.
+
+- **Thresholds:** the chrome minimises after **32px** of downward travel and is
+  restored after **24px** upward — returning is deliberately cheaper than hiding.
+  Travel is accumulated per direction rather than read per event, because a
+  trackpad flick emits dozens of 1px events with brief reversals; a per-event rule
+  would make the bar flap. Within **12px** of the top the chrome is always
+  expanded, so rubber-band bounce cannot hide it.
+- **The bar leaves, the player docks.** The tab bar translates down by
+  `tabBarHeight + chromeBottom + xl` and fades to 0. The mini player translates
+  down by only `tabBarHeight + sm` (**76px**), landing exactly where the bar was,
+  so transport controls stay at the screen edge instead of floating over a gap.
+- **The player compacts.** Its seek line animates to zero height (`maxHeight`
+  26 → 0, 260ms, opacity follows) and stops taking pointer events. On phones the
+  favorite/skip controls were already hidden by `compact`, so this is the only
+  secondary row left to give up.
+- **Never a hidden trap.** While collapsed the bar is `pointerEvents="none"` and
+  `aria-hidden`, so neither touch, keyboard nor a screen reader can reach an
+  invisible tab.
+- **Reset, not memory:** navigating or crossing a breakpoint calls
+  `resetChromeScroll()`. A route never opens with its navigation already gone.
+- **Reduced motion** sets the same values instantly; the state change survives,
+  the travel does not.
+
+Measured at 390×844 in headless Chromium: the player's title line moves from
+top 686 to top 780 — **94px**, which is exactly the 76px dock plus the 18px seek
+row the compact state gives up. The bar is fully off-screen, and the docked
+player's bottom edge stays 16px above the viewport edge (the safe-area baseline).
+
+### 13.3 Scroll edge
+
+`ScrollEdge` paints a background-coloured gradient from the top of the floating
+chrome to the screen edge (170px tall at zero inset: bar 68 + player 62 + inset
+16 + 24). Three stops (0 / 0.55 / 0.94) mean rows dissolve rather than end at a
+line, and because the colour is `theme.colors.background` it adapts to light and
+dark content without a second token. It fades from 1 to 0.55 while the chrome is
+minimised, since the docked player is lower and needs less reserve.
+
+It is rendered **only** in the compact layout — there is no floating chrome over
+content on tablet or desktop, so no edge effect is drawn there. It also sits
+outside `GlassBlurContent`, so Android's blur still samples the content itself
+rather than a scrim.
+
+### 13.4 Increased contrast
+
+`ThemeProvider` now exposes `increasedContrast` next to reduced motion and
+reduced transparency. Web reads `(prefers-contrast: more)` live; Android reads
+`AccessibilityInfo.isHighTextContrastEnabled()` once at mount (same one-shot
+limitation as reduced transparency on iOS). `GlassSurface` — native and web —
+takes the existing opaque fallback (`surface`/`backgroundElevated` plus
+`borderStrong`) when it is on. The material does not get *less* glassy; it stops
+being the only thing keeping a label off the artwork behind it.
+
+### 13.5 Cost
+
+- One extra `Animated.Value` in the shell (transform and opacity only, native
+driver on iOS/Android) and one in the mini player (`maxHeight`/opacity, JS driver,
+260ms, only when the state changes).
+- One throttled `onScroll` per screen (existing container, no new listener) and one
+  store subscription. No layout reads, no per-row work, no timers, no loops.
+- The gradient is a single static layer painted in the existing chrome area.
+
+### 13.6 Verification
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` (all workspaces) | pass |
+| `eslint .` | pass |
+| `npm test` | 38 tests, 0 failures |
+| `npm run build:web` | pass |
+| 390 × 844, light, expanded → scrolled 1000px | bar gone, player docked, seek line collapsed, measured 94px |
+| 390 × 844, light, scrolled back up | bar and full player restored at their measured resting geometry |
+| 390 × 844, dark, collapsed | same behaviour; scrim reads as darkened content, not a grey band |
+| `prefers-contrast: more` | surfaces render opaque with the stronger border |
+
+### 13.7 Limitations
+
+- Still no iOS or Android build on this host, and no Safari: the native paths are
+  type-checked and structurally identical, but the scroll feel and the spring
+  have not been seen on a device.
+- The collapse is scroll-linked only. There is no tap-status-bar-to-top handling in
+  the app (browsers and iOS own that gesture), so a jump to the top restores the
+  chrome through the top-zone rule rather than an explicit event.
+- `isHighTextContrastEnabled` is read once at mount on Android, so toggling the
+  setting while the app is running needs a restart. The web media query is live.
+- The scrim is outside the Android blur target, so the bar blurs unfaded content
+  rather than the fade. The difference is invisible at the bar's own opacity but
+  is a difference.
+
+### 13.8 Clear tab lens
+
+Requested after review: the selected tab should read as transparent, with no
+lavender capsule and no violet outline left behind by a tap.
+
+- The travelling lens keeps its geometry, spring and `scaleX` swell, but it is now
+  `transparent` with no border. Only its white sheen gradient remains, so it reads
+  as clear glass sliding over the bar instead of a tinted chip.
+- Selection is carried by `navActiveText` on the filled icon and the bold label —
+  the only accent in the bar. `navActiveBackground` is untouched for the sidebar
+  row and the mini player toggle, which are separate surfaces.
+- `Interactive` now paints its inset `focusRing` for keyboard focus only
+  (`:focus-visible` on web). Web focuses whatever the pointer presses, so a tap
+  used to leave the ring — drawn in `focusRing` — around the tab it had just
+  selected. Keyboard focus still shows it, measured at `rgb(167, 129, 154)`.
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` | pass |
+| `eslint .` | pass |
+| `npm test` | pass |
+| `npm run build:web` | pass |
+| 390 × 844, light, Home tapped | lens background `rgba(0, 0, 0, 0)`, border `0px`, no ring element |
+| 390 × 844, light, `Tab` through the app | every focused tab and button still draws the 2px ring |
+
+## 14. Material, lighting and refraction pass
+
+Requested after review: push the taskbar from "a bar with backdrop blur" towards
+the optics of Liquid Glass. No screen was redesigned and no navigation, player or
+library behaviour changed.
+
+### 14.1 The stack
+
+Web, bottom to top, all inside the surface's own radius:
+
+1. **Bevel.** A `backdrop-filter` layer at `refractionBlurPx` / `refractionSaturation`
+   with `transform: scale(refractionScale)`, scaled by the surface's clip. The body
+   covers its centre, so only `bevelWidth` (5–6px on chrome) survives: the
+   thinnest part of the lens, sharper and more chromatic than the body.
+2. **Body.** Inset by the bevel, `blur(blurPx) saturate() brightness() contrast()`,
+   with an inset shadow one bevel wide as the lens wall.
+3. **Tint.** The material's neutral fill, now 0.20 on chrome (was 0.34).
+4. **Bloom.** A radial from a light above the surface, reaching 22% of the height.
+5. **Settle.** `settledTint` at the scroll store's opacity (chrome only).
+6. **Bloom on contact.** Pointer/touch light from the same source, chrome only.
+7. **Thickness.** A vertical ramp, clear at the top and shaded towards the bottom.
+8. **Press energy**, then the **artwork wash** (`tintOpacity` 0.55 in the bar), then
+   `GlassOptics` and the existing hover sweep for small interactive glass.
+
+### 14.2 Lighting
+
+The rim is still one light source: a graded top line, a 2px lip, side lines that
+fade by ~58% height, a bottom caustic and corner glints, all derived from
+`rimLight` / `caustic` through the material's optics grade. What changed is the
+budget: the top bloom was cut from 0.22/38% to 0.16/22% on the bar (and 0.20/34%
+to 0.15/22% on the player). At the old size the bloom was a white haze across the
+upper third and the gradient, not the material, was doing the lighting.
+
+The bar now also takes `tintColor` / `tintSecondary` from the playing cover, at
+0.55 of the player's wash, so the two chrome surfaces read as one material lit by
+the same artwork. The wash itself was lowered (0.24 → 0.16 light, 0.26 → 0.20
+dark): at 0.24 it was a visible violet halo, which the brief rules out.
+
+### 14.3 Refraction — what is real and what is not
+
+A browser has no per-pixel backdrop displacement. Two things were tested in
+Chromium before shipping (a throwaway page, not the app):
+
+- `filter: url(#feDisplacementMap)` on a `backdrop-filter` element filters the
+  element, not the sampled backdrop: the layer only got brighter. **Not shipped.**
+- `transform: scale()` on a `backdrop-filter` element *does* resample the backdrop
+  through the transform: text behind the scaled layer rendered larger and shifted.
+  **This is the refraction.**
+
+So the rim is a real optical bend — the backdrop sampled at a different scale — and
+not a painted gradient. `refractionScale` is held at 1.045–1.05 for chrome; at
+1.25 (the lab value) the effect is obvious and the text behind the chrome starts to
+wobble, which is exactly the limit the brief sets. The soft transition comes from
+the blur step between bevel and body plus the inset shadow at the seam, not from a
+mask, so every browser clips the same way.
+
+### 14.4 Scroll and interaction
+
+`motion/ChromeScroll` now also publishes a settle value: offset / 96px, quantised
+to 24 steps, written into an `Animated.Value` (so scrolling never re-renders a
+screen) and consumed as an opacity on `settledTint`. Chrome gains body as content
+reaches it and loses it at the top of the page; the collapse that follows is the
+second half of the same gesture. Pointer enter and touch raise a restrained bloom
+(0.6 × the material's highlight, 180ms, eased out); reduced motion sets both the
+bloom and the settle instantly.
+
+### 14.5 Responsive
+
+- Mobile: the full stack above, on the tab bar and the mini player.
+- Tablet: the same primitive on the floating rail and mini player; the rail keeps
+  its `clear` material and hybrid placement.
+- Desktop: unchanged — solid sidebar and solid mini player card, no glass added.
+
+### 14.6 Cost
+
+Headless Chromium, 390 × 844 at DPR 2, 1.5s of programmatic scrolling (8px per
+frame) over the whole page, with and without every `backdrop-filter` disabled in
+the same session:
+
+| Run | Frames | Avg frame | p95 | Frames > 20ms |
+| --- | --- | --- | --- | --- |
+| Glass on | 67 | 22.6ms | 50.0ms | 18 |
+| Glass off | 87 | 17.4ms | 33.3ms | 5 |
+
+That is roughly 5ms per frame for the whole material system at 2× in a software-
+composited headless browser, not just for the bar. It is a worst case (a full-page
+scroll re-blurs every glass card) and it is not a device measurement. The settle
+layer is opacity-only, so scrolling the chrome never re-runs a blur.
+
+### 14.7 Limits
+
+- Chromium only: no Safari, no Firefox, no iOS or Android build on this host. The
+  bevel is `backdrop-filter` + `transform`; both are standard, but Safari's
+  compositing of a transformed backdrop layer has not been looked at.
+- Nothing here is per-pixel lensing. It is edge magnification plus a blur step, and
+  a real display will show it more clearly (and more critically) than a 390px
+  screenshot.
+- Native keeps the painted bevel: `BlurView` cannot re-sample its backdrop at a
+  thinner edge, so iOS/Android get the lighting, tint and settle, not the bend.
+- `settledTint` reads the same store on native, so it costs one opacity animation
+  on the JS driver while scrolling.
+- Hover bloom is pointer-only; on touch it is a contact response and there is no
+  hover state to test.
+
+### 14.8 Follow-ups shipped with the pass
+
+- **Selection is an accent rule.** With the lens transparent there was no shape
+  left to say which tab is current, so the travelling lens now carries an
+  18×2px `accent` rule under the label. It moves with the lens instead of
+  cross-fading, so selection is still one light travelling across the bar.
+- **Label halo.** The bar is clear enough that a tab label can sit over a dark
+  cover. `NavigationItem` gives the stacked label a 6–8px halo in the material's
+  own direction (white in light, black in dark). This is the painted-material
+  stand-in for vibrancy: it holds the glyphs without a scrim or a stronger tint.
+- **Performance guard.** `(update: slow)` devices skip the second backdrop pass
+  and keep the body, so the material degrades instead of the frame rate.
+- **Scroll rules are now a pure, tested module.** `motion/chromeScrollModel.ts`
+  owns the thresholds and the settle maths; `ChromeScroll.ts` only keeps the
+  store and the `Animated.Value`. Seven tests cover baseline, both thresholds,
+  the top zone, settle quantisation, and the jitter deadzone. Writing them found
+  a real bug: a 2px reversal reset the accumulated travel, so a jittery trackpad
+  could scroll for a screen without ever hiding the chrome. Movement under 4px
+  is now treated as noise (`CHROME_DEADZONE`).
+

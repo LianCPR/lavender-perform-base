@@ -6,7 +6,8 @@
   "types": "src/index.ts",
   "sideEffects": false,
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test src/motion/chromeScrollModel.test.ts"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",

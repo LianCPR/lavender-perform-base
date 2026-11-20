@@ -85,6 +85,13 @@ ThemeProvider (packages/design-system/src/theme/ThemeProvider.tsx)
   an opaque `surface`/`backgroundElevated` panel with the stronger border, no
   backdrop blur, no sheen and no moving reflection, so every control remains
   legible without relying on the content underneath.
+- **Increased contrast takes the same door.** Web reads
+  `prefers-contrast: more` (live, via media query); Android reads
+  `AccessibilityInfo.isHighTextContrastEnabled()` once at mount. The material
+  falls back to the same opaque panel with the stronger border, because the
+  point of the setting is that translucency must stop being the only thing
+  separating text from the artwork behind it. `useIncreasedContrast()` exposes
+  the flag alongside `useReducedMotion()` and `useReducedTransparency()`.
 - **The choice persists.** `setMode` writes through `theme/themeStorage.ts`.
   On web that is `localStorage` under `lavender.theme-mode`, so an explicit
   Light or Dark choice survives a reload and the app opens in it. `system` is
@@ -112,11 +119,15 @@ component that implements blur; everything else composes it.
 | Variant | Material | Character | Typical use |
 | --- | --- | --- | --- |
 | `subtle` | `thin` | Highest transparency, lightest edge, minimal depth | chips, inline fields, glass buttons, dense list panels |
-| `standard` | `regular` | Balanced tint and blur, soft lift | floating panels, grouped controls, default chrome |
+| `regular` | `regular` | Balanced tint and blur, soft lift (`standard` is kept as its alias) | floating panels, grouped controls, default chrome |
+| `clear` | `clear` | Least body: the backdrop, its colour and its light, plus a rim | floating rails and secondary chrome that sits beside content |
 | `prominent` | `thick` | Deepest tint and lift, still a restrained edge | players, overlays, modal chrome, active surfaces |
 
 Chrome materials remain available where hierarchy is more specific than the
-three variants: `navigation`, `player`, `overlay`.
+variants: `navigation` (tab bar), `player` (mini player), `overlay` (sheets).
+Each material also names an optics grade — `chip`, `panel` or `chrome` — which
+decides how much painted rim it carries; a component never invents its own edge
+lighting.
 
 ### 4.2 Layers
 
@@ -125,16 +136,19 @@ implementation differs. The order below is the paint order, bottom first.
 
 1. **Refraction band** — the material is thinnest at the edge, so the edge must
    transmit a *clearer* image than the body. On web a full-bleed backdrop layer
-   renders at `refractionBlurPx` (4px) and `refractionSaturation` (215–245%),
+   renders at `refractionBlurPx` (5–6px on chrome, 2–3px on content glass) and
+   `refractionSaturation` (205–245%),
    and the body below covers its centre; the 6–12px band that remains around
    the edge is the optical rim. No mask is involved, so the fallback is the
    intended result. Native cannot re-sample its own backdrop, so a 1px
    `rimLight` bevel is painted inside the shape instead.
 2. **Body material** — `backdrop-filter: blur() saturate() brightness()` on web,
-   `BlurView` on native. Chrome blurs 26–28px at 215–220% saturation; content
-   glass uses 12–20px at 165–175%. Saturation, not paint, is what keeps colour
+   `BlurView` on native. Chrome blurs 38–40px at 160–190% saturation; content
+   glass uses 12–20px at 155–175%. Saturation, not paint, is what keeps colour
    alive through the blur; brightness is lifted 2–4% in light and dropped 4–10%
-   in dark so the material stays grounded in its backdrop.
+   in dark so the material stays grounded in its backdrop. Chrome saturation is
+   deliberately below the content level: a bar over a grid of saturated covers
+   was pulling the artwork through as a rainbow instead of a tint.
 3. **Body tint** — translucent fill (white in light, charcoal in dark), tuned per
    material and deliberately low: 0.26–0.34 light / 0.24–0.44 dark. Chrome keeps
    the most (navigation 0.32 / 0.44, player 0.28 / 0.40). The blur, not the fill,
@@ -149,9 +163,17 @@ implementation differs. The order below is the paint order, bottom first.
    content under the glass (the current track's artwork palette). Two restrained
    radial washes at 0.24 / 0.07 alpha (light) place the cover's colour at the
    leading edge and its lighter tone at the far corner. Never an opaque fill.
-7. **Optical edge** — a hairline outer border, an inset specular top edge
-   (`rimLight`, 56–68% light / 24–30% dark), a faint bright left rim, a darker
-   right rim and a `caustic` line along the bottom where light passes through.
+7. **Graded optical rim** (`GlassOptics`) — one light source above the surface
+   lights all four edges, instead of four equal insets. A 1px top line is
+   brightest across the middle and fades before the corners (so it never reads
+   as a white border), a 2px lip under it resolves into the body, the side lines
+   start at the top bevel and are gone by ~60% height (as light does when it
+   wraps a curve), a `caustic` line sits along the bottom where light passes
+   through, and two corner glints are clipped by the radius so the corners read
+   slightly hotter than the edges. The base `rimLight` border is kept at 28% as
+   a silhouette only. The whole rim sits at 90% strength and reaches full
+   strength on press — the material catches light, it does not switch a
+   highlight on.
 8. **Depth and reflection** — a wide ambient shadow plus a tight 1px contact
    shadow, so the surface floats instead of being pasted on, and a short specular
    sweep for pointer/touch. The sweep is limited to small interactive glass
@@ -166,9 +188,18 @@ implementation differs. The order below is the paint order, bottom first.
 - Glass always sits over content, artwork or a wash — never over empty space.
 - Do not animate opacity of a glass surface below 1; animate position and scale.
   The reflection layer itself may fade because it is a decorative child, not the
-  blur material.
-- Android has no backdrop blur in this stack; glass degrades to a tint-only
-  surface, so glass is never the only cue for state.
+  blur material. The painted rim may change opacity for the same reason.
+- Edge light is graded, never uniform. A full-strength 1px light border all the
+  way around is what makes a surface look drawn rather than lit.
+- **Android blurs, but only through a target.** `BlurView` cannot sample a
+  sibling or an ancestor, so `AppShell` wraps the route content in one
+  `BlurTargetView` (`GlassBlurContent`) and the floating tab bar and mini player
+  opt in with `backdropBlur`. A surface inside that target would capture itself,
+  so content-level glass (chips, fields, icon buttons), the tablet rail and
+  modal overlays keep the tint-only material: `dimezisBlurViewSdk31Plus`
+  degrades to `none` on Android 11 and below anyway. The target is painted with
+  the page background so no pixel of the blurred frame is transparent.
+  Android therefore never relies on blur alone as a state cue.
 - **Platform appearance:** `GlassNavigation` takes `appearance: glass |
   minimal`; `GlassMiniPlayer` takes the same. Desktop passes `minimal`, tablet
   passes `glass` with a collapsed rail, phone uses the glass tab bar. Search and
@@ -178,8 +209,15 @@ implementation differs. The order below is the paint order, bottom first.
 - Floating chrome shares one baseline: the tab bar sits 12px above the safe
   area and the mini player sits 8px above the tab bar. On compact `/now-playing`
   the tab bar is hidden so the transport row owns the bottom edge.
-- Reduced transparency wins over every decorative layer: opaque material,
-  no backdrop filter, no sheen, no reflection.
+- Reduced transparency and increased contrast win over every decorative layer:
+  opaque material, no backdrop filter, no sheen, no reflection.
+- **Floating chrome yields to reading.** On the phone layout the tab bar and mini
+  player minimise after 32px of downward scroll and come back after 24px of
+  upward scroll (or at the top of the page). The bar slides out and fades, the
+  mini player docks into the vacated slot and collapses its seek line, and
+  content dissolves into a background-coloured scrim instead of being cut by a
+  border. Navigation and breakpoint changes always restore the expanded state;
+  reduced motion makes the change instant. Desktop never collapses anything.
 - Reduced motion removes the material cross-fade and the specular sweep; state
   changes remain, they simply happen instantly.
 
@@ -194,7 +232,7 @@ handling, and reduced-motion awareness.
 | Default | token surface, hairline border where the component needs an edge |
 | Hover | 4–6% neutral wash (pointer devices only) |
 | Pressed | 0.98 scale + 7–10% wash, released over `base` |
-| Focused | 2px `focusRing` inset ring, always visible, keyboard reachable |
+| Focused | 2px `focusRing` inset ring, keyboard focus only (`:focus-visible`); pointer presses paint no ring |
 | Disabled | 45% opacity, no scale, `aria-disabled`, press ignored |
 | Selected | `accentSubtle` fill, accent icon/text, optional capsule |
 
@@ -301,7 +339,10 @@ the system in both schemes at any width.
 - Phase 01 behaviour (navigation, theming, mini player, library/search/browse)
   must remain intact after design-system changes.
 
-Known limitations: iOS was not built or run on this Windows machine (no Xcode);
-Android has no backdrop blur, so glass is tint-only there; artwork is generated
-until real cover assets exist; glass over very bright artwork can reduce text
-contrast, which is why text is never placed on `subtle` glass over busy covers.
+Known limitations: iOS was not built or run on this Windows machine (no Xcode),
+so the `UIVisualEffectView` material is type-checked but not visually verified;
+Android chrome blur is implemented against `expo-blur` 58's `BlurTargetView` but
+was not run on an Android device in this pass, and the ambient accent wash is not
+part of the sampled backdrop there; artwork is generated until real cover assets
+exist; glass over very bright artwork can reduce text contrast, which is why text
+is never placed on `subtle` glass over busy covers.

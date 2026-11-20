@@ -174,40 +174,76 @@ overlay 40 · modal 50 · toast 60 · tooltip 70`.
 
 ## 7. Glass — `tokens/glass.ts`, `theme/glass.ts`
 
-Semantic variants → materials: `subtle → thin`, `standard → regular`,
-`prominent → thick`. Chrome materials: `navigation`, `player`, `overlay`.
+Semantic variants → materials: `subtle → thin`, `regular`/`standard` →
+`regular`, `clear → clear`, `prominent → thick`. Chrome materials:
+`navigation`, `player`, `overlay`.
 
-| Material | Blur | Saturation | Body tint (L/D) | Rim band | Use |
+| Material | Blur | Saturation | Body tint (L/D) | Rim band | Optics | Use |
+| --- | --- | --- | --- | --- | --- | --- |
+| `thin` | 12px | 165 / 155% | 0.22 / 0.24 | 6px | chip | subtle chips, fields, glass buttons |
+| `regular` | 16px | 170 / 158% | 0.26 / 0.30 | 8px | panel | default panels |
+| `thick` | 20px | 175 / 162% | 0.34 / 0.38 | 10px | panel | prominent overlays |
+| `clear` | 26px | 175 / 165% | 0.17 / 0.22 | 9px | chrome | floating rails, light secondary chrome |
+| `navigation` | 40px | 180 / 170% | 0.34 / 0.42 | 12px | chrome | glass rail / tab bar (not desktop) |
+| `player` | 38px | 190 / 175% | 0.30 / 0.40 | 11px | chrome | floating mini player (not desktop) |
+| `overlay` | 40px | 160 / 158% | 0.30 / 0.34 | 12px | chrome | sheets, modals |
+
+### 7.1 Optics grades
+
+The painted rim is not one style. A material names a grade, and the grade
+multiplies the material's own `rimLight` / `caustic` — it never introduces a
+colour:
+
+| Grade | Top | Sides | Bottom | Corner glint | Used by |
 | --- | --- | --- | --- | --- | --- |
-| `thin` | 12px | 165 / 155% | 0.22 / 0.24 | 6px | subtle chips, fields, glass buttons |
-| `regular` | 16px | 170 / 158% | 0.26 / 0.30 | 8px | default panels |
-| `thick` | 20px | 175 / 162% | 0.34 / 0.38 | 10px | prominent overlays |
-| `navigation` | 28px | 215 / 190% | 0.32 / 0.44 | 12px | glass rail / tab bar (not desktop) |
-| `player` | 26px | 220 / 195% | 0.28 / 0.40 | 11px | floating mini player (not desktop) |
-| `overlay` | 30px | 170 / 158% | 0.30 / 0.34 | 12px | sheets, modals |
+| `chrome` | 1.00 | 0.34 | 0.85 | 0.55 | navigation, player, overlay, clear |
+| `panel` | 0.80 | 0.22 | 0.60 | 0.30 | regular, thick |
+| `chip` | 0.55 | — (0) | 0.35 | — (0) | thin |
 
-Native `BlurView` intensity is 24 (thin) → 62 (navigation); it tracks the same
-hierarchy as `blurPx`.
+The grade exists for cost as much as for looks: `chip` paints three 1px layers
+and no corners, so a 34px control is not paying for seven gradients, while
+chrome always lights four edges and both top corners. Side light dies at 58% of
+the height on chrome, 46% on panels, 35% on chips — that falloff is what makes
+the light look like it wraps a curve instead of tracing a rectangle.
+
+`intensity` is the native counterpart of `blurPx`, and each platform reads it in
+its own unit: on iOS it is the fraction of a system material (`62` → 62%), while
+`expo-blur` on Android treats it as a blur radius in dp and divides it by
+`blurReductionFactor` (4) before handing it to the RenderNode blur. Web uses
+`blurPx` directly. The three stay in the same hierarchy — 24 thin → 62 chrome —
+but they are not the same number in the same unit, and they are not tuned to be
+pixel-identical.
+
+Chrome materials blur harder than content glass (30px vs 12–20px) so that text
+scrolling under the tab bar or the player stops being readable: at 26–28px
+letterforms were still legible through the bar. The edge is a separate sampling — `bevelWidth` at 5–6px on chrome (2–3px on
+content glass) with a 5–6px blur — so the rim stays crisper than the body and
+the eye reads a lens edge rather than a soft rectangle.
 
 Every material defines three groups of tokens:
 
 | Group | Fields | Role |
 | --- | --- | --- |
-| Material | `intensity`, `blurPx`, `saturation`, `brightness`, `tint` | The body: how much of the backdrop survives, and how much neutral fill sits on top |
-| Optics | `refractionWidth`, `refractionBlurPx`, `refractionSaturation`, `rimLight`, `caustic` | The edge: thinner, clearer, more chromatic than the body, with light on the top bevel and at the bottom edge |
+| Material | `intensity`, `blurPx`, `saturation`, `brightness`, `contrast`, `tint`, `settledTint` | The body: how much of the backdrop survives, how much local contrast the blur gives back, and how much neutral fill sits on top — at rest and once content has scrolled under the surface |
+| Optics | `bevelWidth`, `refractionWidth`, `refractionBlurPx`, `refractionSaturation`, `refractionScale`, `rimLight`, `caustic` | The edge: thinner, clearer, more chromatic than the body and magnified by `refractionScale`, with light on the top bevel and at the bottom edge |
 | Depth | `shadowColor`, `shadowOpacity`, `shadowRadius`, `shadowOffsetY`, `contactShadowOpacity`, `border`, `borderWidth`, `highlight`, `highlightHeight` | Wide ambient shadow, tight contact shadow, hairline separation and the specular bloom |
 
-Chrome tints stay the strongest (navigation 0.32 light / 0.44 dark, player 0.28 /
-0.40) so labels survive busy artwork, but they are now roughly half the fill of
+Chrome tints stay the strongest (navigation 0.20 light / 0.30 dark, player 0.20 /
+0.28) so labels survive busy artwork, but they are roughly a third of the fill of
 the pre-refinement material: legibility comes from blur, saturation and the
-optics rather than from a white wash. The desktop sidebar, desktop fields and
-desktop player do not use these materials at all; they are solid surfaces.
+optics rather than from a white wash. `settledTint` adds a further 0.07 (light) /
+0.10 (dark) behind chrome only, animated by opacity as content scrolls under it,
+so the material can gain body without ever re-running a blur. The desktop sidebar,
+desktop fields and desktop player do not use these materials at all; they are
+solid surfaces.
 
 `GlassSurface` also accepts `tintColor` and `tintSecondary`, two restrained
-radial washes (0.24 / 0.07 light, 0.26 / 0.13 dark) sampled from content under
-functional glass. They never replace the neutral tint. Whole-surface chrome
-(`navigation`, `player`) does not run the pointer light sweep; only the small
-interactive glass (`thin`, `regular`, `thick`) does. Under
+radial washes (0.16 / 0.05 light, 0.20 / 0.09 dark) sampled from content under
+functional glass, plus `tintOpacity` to hold chrome below the player's strength
+(the tab bar runs at 0.55). They never replace the neutral tint. Whole-surface
+chrome (`navigation`, `player`) does not run the pointer light sweep — a strip of
+light crossing a bar reads as a gimmick. It answers contact with a low bloom from
+the same light source above the surface instead, and settles as the page scrolls. Under
 `prefers-reduced-transparency` / iOS Reduce Transparency, every material becomes
 opaque and both blur and decorative sheens are removed. Under reduced motion the
 material cross-fade is removed as well as the sweep.

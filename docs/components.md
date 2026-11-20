@@ -19,7 +19,7 @@ identical everywhere:
 | Default | token surface / transparent | `colors.surface`, `colors.border` |
 | Hover | +`colors.hover` wash or 0.92 opacity | `onHoverIn/Out` (web + pointer devices) |
 | Pressed | 0.98 scale + pressed wash | RN `Animated` timing, `motion.fast` |
-| Focused | 2px `colors.focusRing` inset ring | `onFocus/onBlur`, keyboard + programmatic |
+| Focused | 2px `colors.focusRing` inset ring | `onFocus/onBlur`, keyboard focus only (`:focus-visible` on web) |
 | Disabled | 0.45 opacity, no press scale, `aria-disabled` | `disabled` prop |
 | Selected | `accentSubtle` fill + accent icon | `selected` / `active` prop |
 
@@ -153,14 +153,23 @@ The footer holds the theme control and the account/design-system links.
 ### `GlassTabBar`
 
 Floating pill tab bar: `items`, `activeKey`, `onSelect`. It sits 12px above the
-safe area, 68px tall, with 60px tab targets. The active tab gets a tinted lens
-capsule with a hairline specular rim that cross-fades over `base` motion, a
-filled 26px icon and a bold label; pressed tabs scale to 0.94 and dim slightly.
+safe area, 68px tall, with 60px tab targets. The active tab gets a clear glass
+lens — no tint and no outline, only a faint top sheen — that travels between
+slots over `travel` motion. The accent lives in the filled 26px icon and the bold
+label, not in the capsule; an 18 × 2px accent rule travels with the lens as the
+only shape saying which tab is current, and labels carry a soft halo so they hold
+over a dark cover. Pressed tabs scale to 0.94 and dim slightly.
 The whole bar uses the `navigation` glass material and does not run the hover
 sweep.
 
 Navigation items are data (`NavItem` in `navigation.ts`), so routes stay owned by
 the apps. `activeNavKey(pathname)` maps a pathname to the active key.
+
+The bar is scroll-linked on phones: `Screen` publishes its vertical offset to
+`motion/ChromeScroll`, and `AppShell` slides the bar out (translate + fade) after
+32px of downward travel, restoring it after 24px upward or at the top. While it
+is hidden it takes no pointer events and is `aria-hidden`. The decision lives in
+the shell, not in this component, so the bar itself stays presentational.
 
 ---
 
@@ -219,8 +228,8 @@ system. Stays engine-agnostic.
 
 `title`, `artist`, `palette`, `isPlaying`, `progress`, `isFavorite`,
 `onTogglePlay`, `onNext`, `onToggleFavorite`, `onSeek`, `onPress`, `compact`,
-`error` (replaces the artist line in the danger color), `isBuffering` (shows a
-short “Buffering…” caption), `appearance: glass | minimal`, `tintColor`.
+`collapsed`, `error` (replaces the artist line in the danger color), `isBuffering`
+(shows a short “Buffering…” caption), `appearance: glass | minimal`, `tintColor`.
 
 - `glass`: floating `player` material with an optional artwork-derived ambient
   tint (13% light / 16% dark); used on phone and tablet. The 44px play control
@@ -228,8 +237,11 @@ short “Buffering…” caption), `appearance: glass | minimal`, `tintColor`.
 - `minimal`: solid white raised panel with a hairline border; used on desktop.
 
 Hides favorite/skip controls when `compact`, and floats 8px above the tab bar.
-`AppShell` omits the mini player — and, on compact, the tab bar — on
-`/now-playing`, where the full player already owns transport controls.
+`collapsed` is the minimised-chrome state: the seek line animates to zero height
+(260ms, skipped under reduced motion) so the player keeps only artwork, title and
+transport while the tab bar is hidden. `AppShell` omits the mini player — and, on
+compact, the tab bar — on `/now-playing`, where the full player already owns
+transport controls.
 
 ### `TrackActionsSheet`
 
@@ -354,10 +366,12 @@ favorites. Props include `tracks`, `onPlay`, `onShuffle`, `onSelectTrack`,
 
 | Component | Purpose |
 | --- | --- |
-| `GlassSurface` | The glass primitive: `variant: subtle · standard · prominent`, or `material` (`thin · regular · thick · navigation · player · overlay`), `cornerRadius`, `highlight`, `edge`, `elevated`, `tintColor`, `tintSecondary`. Native uses `BlurView`; web uses a two-layer `backdrop-filter` stack (a thin, highly saturated rim band plus the inset body). Renders an opaque fallback when reduced transparency is on. |
-| `ThemeProvider` | Resolves `system · light · dark`, exposes tokens, reduced motion and reduced transparency. |
+| `GlassSurface` | The glass primitive: `variant: subtle · regular (alias standard) · clear · prominent`, or `material` (`thin · regular · thick · clear · navigation · player · overlay`), `cornerRadius`, `highlight`, `edge`, `elevated`, `tintColor`, `tintSecondary`, `tintOpacity`, `pressed`, `backdropBlur`. Native uses `BlurView`; web uses a two-pass `backdrop-filter` stack: a scaled bevel layer (`bevelWidth`, `refractionScale`) that samples the backdrop sharp and chromatic at the rim, then the body inset by that bevel (`blurPx`, `saturation`, `brightness`, `contrast`). The rim is painted by `GlassOptics` from the material's optics grade: a graded 1px top line, a 2px lip, fading side lines, a bottom caustic and corner glints. Chrome (`backdropBlur`) also settles as the page scrolls (`settledTint`, opacity only) and blooms under the pointer; `backdropBlur` additionally opts the surface into the shell's shared Android `BlurTargetView` (ignored on iOS/web, must stay off for glass rendered inside the target). Renders an opaque fallback when reduced transparency **or** increased contrast is on. |
+| `ThemeProvider` | Resolves `system · light · dark`, exposes tokens, reduced motion, reduced transparency and increased contrast. |
 | `ThemeControl` | Segmented or icon-only theme override; solid segmented control on desktop, glass on tablet. |
-| `Screen` | Scrollable page frame: title block, actions, responsive gutters, chrome clearance. |
+| `Screen` | Scrollable page frame: title block, actions, responsive gutters, chrome clearance. Its vertical scroll is the single source for the shell's chrome collapse. |
+| `ScrollEdge` | Background-coloured scrim where content passes under the floating chrome (`opacity`, `height`). Painted in the theme background so it fades light and dark content alike; rendered only in the compact layout, outside the Android blur target. |
+| `useChromeScrollSource` / `useChromeCollapsed` | Store and hooks behind the collapse: screens publish offsets, the shell animates. `resetChromeScroll()` runs on route and breakpoint changes. |
 | `SectionHeader` | Section title + optional action link. |
 | `Chip` | Filter/selection pill (`selected`, `icon`). |
 | `ArtworkGrid` | Percentage-width responsive cover grid. |
@@ -399,11 +413,16 @@ exposes the catalog plus the listener's persisted state:
   `accessibilityState` (`selected`, `disabled`).
 - Icon-only controls require a `label`; assets and decorative gradients are
   `pointerEvents="none"` and hidden from assistive tech.
-- Focus rings are always visible (`focusRing` at 2px) and never rely on color
-  alone.
+- Focus rings appear for keyboard focus (`focusRing` at 2px, `:focus-visible` on
+  web) and never rely on color alone. A pointer press does not leave a ring on
+  the control it selected.
 - Tabular numerals prevent layout shift in times and counts.
 - Text contrast: body text uses `text` on `surface`/`background`; accent text is
   only used at ≥ `caption` size, never for long copy.
+- `prefers-contrast: more` switches every glass surface to the opaque panel, so
+  no label ever depends on what is scrolling underneath it.
+- Chrome hidden by scroll is inert: `pointerEvents="none"` plus `aria-hidden`, so
+  a keyboard or screen-reader user cannot land on an invisible tab.
 
 ---
 

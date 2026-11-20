@@ -1,8 +1,17 @@
-import { useReducedMotion, useReducedTransparency, useTheme } from '@lavender/design-system';
+import {
+  useIncreasedContrast,
+  useReducedMotion,
+  useReducedTransparency,
+  useTheme,
+} from '@lavender/design-system';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Animated, StyleSheet, View } from 'react-native';
+import { useRef } from 'react';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
+import { glassBlurTarget } from './GlassBlurTarget';
+import { GlassOptics } from './GlassOptics';
+import { useChromeSettle } from './motion/ChromeScroll';
 import {
   glassSheenEnd,
   glassSheenStart,
@@ -26,8 +35,8 @@ export type { GlassSurfaceProps } from './GlassSurface.shared';
  * Native: a real `UIVisualEffectView` material via `BlurView` (the strongest
  * system-backed material Expo exposes — on iOS 26 the system's own material
  * treatment applies, but this is *not* SwiftUI's per-pixel `glassEffect`
- * lensing), a low body tint above it, a luminous bevel, a directional sheen and
- * an optional artwork wash.
+ * lensing), a low body tint above it, a graded four-sided rim, a directional
+ * sheen and an optional artwork wash.
  *
  * Opacity is deliberately never animated below 1 (Apple's guidance for blur
  * materials). The bevel is painted rather than sampled, because a native blur
@@ -42,7 +51,9 @@ export function GlassSurface({
   elevated = true,
   tintColor,
   tintSecondary,
+  tintOpacity = 1,
   pressed = false,
+  backdropBlur = false,
   style,
   children,
   ...rest
@@ -50,6 +61,15 @@ export function GlassSurface({
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
   const reducedTransparency = useReducedTransparency();
+  // High contrast means the material may no longer be the only thing keeping
+  // text off the artwork, so it falls back to an opaque surface as well.
+  const increasedContrast = useIncreasedContrast();
+  // Android can only blur a `BlurTargetView`, so floating chrome points at the
+  // shell's target. Content glass stays unconfigured on purpose: it is rendered
+  // inside that target and would capture itself. Modal overlays do the same —
+  // their Android window is not part of the target — so they keep the tint-only
+  // fallback instead of asking for a blur that could never render.
+  const androidTarget = Platform.OS === 'android' && backdropBlur ? glassBlurTarget : undefined;
   const key = resolveGlassMaterial(variant, material);
   const m = theme.glass[key];
   const radius = cornerRadius ?? theme.radius.glass;
@@ -58,13 +78,31 @@ export function GlassSurface({
   // Whole-surface chrome should not sweep like a button on press: only the
   // small interactive glass (fields, chips, icon buttons) catches the light.
   const sweep = key === 'thin' || key === 'regular' || key === 'thick';
+  // Chrome is the only glass that reacts to the page scrolling under it and to
+  // contact on the material itself.
+  const chrome = backdropBlur;
+  const settle = useChromeSettle();
+  const bloom = useRef(new Animated.Value(0)).current;
+  const animateBloom = (to: number) => {
+    if (!chrome) return;
+    if (reducedMotion) {
+      bloom.setValue(to);
+      return;
+    }
+    Animated.timing(bloom, {
+      toValue: to,
+      duration: theme.motion.base,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: false,
+    }).start();
+  };
   const boxShadow = [
     // Wide ambient lift, then a tight contact shadow to ground the surface.
     `0px ${m.shadowOffsetY}px ${m.shadowRadius}px ${withAlpha(m.shadowColor, m.shadowOpacity)}`,
     `0px 1px 2px ${withAlpha(m.shadowColor, m.contactShadowOpacity)}`,
   ].join(', ');
 
-  if (reducedTransparency) {
+  if (reducedTransparency || increasedContrast) {
     return (
       <View
         {...rest}
@@ -96,14 +134,17 @@ export function GlassSurface({
       onTouchStart={(event) => {
         rest.onTouchStart?.(event);
         reflection.onTouchStart();
+        animateBloom(1);
       }}
       onTouchEnd={(event) => {
         rest.onTouchEnd?.(event);
         reflection.onTouchEnd();
+        animateBloom(0);
       }}
       onTouchCancel={(event) => {
         rest.onTouchCancel?.(event);
         reflection.onTouchCancel();
+        animateBloom(0);
       }}
       style={[
         glassSurfaceFrame(theme, key, { edge, cornerRadius }),
@@ -114,7 +155,14 @@ export function GlassSurface({
       <BlurView
         intensity={m.intensity}
         tint={theme.isDark ? 'dark' : 'light'}
-        style={StyleSheet.absoluteFill}
+        // `sdk31Plus` keeps the efficient RenderNode path and degrades to the
+        // tint-only material on older Android, exactly as documented.
+        blurMethod={androidTarget ? 'dimezisBlurViewSdk31Plus' : undefined}
+        blurTarget={androidTarget}
+        // The radius has to reach the native blur layer itself, not only the
+        // rounded parent: expo-blur clips the material with this radius, and on
+        // Android the parent's clipping alone leaves square blur corners.
+        style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
       />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: m.tint }]} />
       {/* Specular bloom from a light above the surface. */}
@@ -138,6 +186,29 @@ export function GlassSurface({
         end={{ x: 0, y: 1 }}
         style={glassSurfaceRefractionHighlight()}
       />
+      {/* Chrome settles while content scrolls under it; opacity only. */}
+      {chrome ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { opacity: settle, backgroundColor: m.settledTint }]}
+        />
+      ) : null}
+      {/* Chrome answers contact: a restrained bloom from the light above. */}
+      {chrome ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { opacity: bloom.interpolate({ inputRange: [0, 1], outputRange: [0, 0.5] }) },
+          ]}>
+          <LinearGradient
+            colors={[m.highlight, 'transparent']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 0.8 }}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
+      ) : null}
       {/* Interaction energy: light rising inside the material on contact. */}
       <Animated.View
         pointerEvents="none"
@@ -153,8 +224,8 @@ export function GlassSurface({
         <LinearGradient
           pointerEvents="none"
           colors={[
-            withAlpha(tintColor, theme.isDark ? 0.28 : 0.24),
-            withAlpha(tintSecondary ?? tintColor, theme.isDark ? 0.10 : 0.06),
+            withAlpha(tintColor, (theme.isDark ? 0.20 : 0.16) * tintOpacity),
+            withAlpha(tintSecondary ?? tintColor, (theme.isDark ? 0.08 : 0.05) * tintOpacity),
             'transparent',
           ]}
           locations={[0, 0.5, 1]}
@@ -164,6 +235,8 @@ export function GlassSurface({
         />
       ) : null}
       {edge ? <View pointerEvents="none" style={glassSurfaceRim(theme, key, radius)} /> : null}
+      {/* Graded four-sided rim: the material's own light, painted per edge. */}
+      {edge ? <GlassOptics material={key} emphasis={press.highlightOpacity} /> : null}
       {sweep ? (
         <AnimatedLinearGradient
           pointerEvents="none"

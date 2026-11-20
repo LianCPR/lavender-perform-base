@@ -1,6 +1,7 @@
 // Providers and theme re-exports
 export {
   ThemeProvider,
+  useIncreasedContrast,
   useReducedMotion,
   useReducedTransparency,
   useTheme,
@@ -18,6 +19,7 @@ export * from './personalization/PersonalizedSections';
 export * from './interaction/Interactive';
 
 // Motion
+export * from './motion/ChromeScroll';
 export * from './motion/NowPlayingTransition';
 
 // Primitives
@@ -37,6 +39,7 @@ export * from './Icon';
 export * from './NavigationItem';
 export * from './PlaybackProgress';
 export * from './Screen';
+export * from './ScrollEdge';
 export * from './SectionHeader';
 export * from './Spacer';
 export * from './Surface';

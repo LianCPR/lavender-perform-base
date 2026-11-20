@@ -35,6 +35,11 @@ export interface GlassMiniPlayerProps {
   /** Hides favorite/skip controls on narrow surfaces. */
   compact?: boolean;
   /**
+   * Minimised chrome state: the seek line collapses and the surface only keeps
+   * artwork, track identity and transport. Restored when the chrome expands.
+   */
+  collapsed?: boolean;
+  /**
    * `glass` is the floating Liquid Glass player used on mobile/tablet;
    * `minimal` is the solid desktop player.
    */
@@ -69,6 +74,7 @@ export function GlassMiniPlayer({
   error,
   isBuffering = false,
   compact = false,
+  collapsed = false,
   appearance = 'glass',
   tintColor,
   tintSecondary,
@@ -99,6 +105,24 @@ export function GlassMiniPlayer({
     animation.start();
     return () => animation.stop();
   }, [artworkSwap, palette, reducedMotion, theme.motion, title, uri]);
+  // The seek line is the only secondary row the compact phone layout still
+  // shows, so it is what collapses when the tab bar minimises. Height is
+  // animated instead of removed, so the transport row never jumps.
+  const collapseProgress = useRef(new Animated.Value(collapsed ? 1 : 0)).current;
+  useEffect(() => {
+    if (reducedMotion) {
+      collapseProgress.setValue(collapsed ? 1 : 0);
+      return;
+    }
+    const animation = Animated.timing(collapseProgress, {
+      toValue: collapsed ? 1 : 0,
+      duration: theme.motion.slow,
+      easing: Easing.bezier(...theme.motion.easingBezier.standard),
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [collapseProgress, collapsed, reducedMotion, theme.motion]);
   const artworkRef = useRef<ComponentRef<typeof View> | null>(null);
   const measureArtwork = useCallback(() => {
     artworkRef.current?.measureInWindow((x: number, y: number, width: number, height: number) => {
@@ -215,11 +239,19 @@ export function GlassMiniPlayer({
         </Interactive>
       </View>
 
-      <PlaybackProgress
-        value={progress}
-        onSeek={onSeek}
-        style={{ marginTop: theme.spacing.sm }}
-      />
+      <Animated.View
+        pointerEvents={collapsed ? 'none' : 'auto'}
+        style={{
+          maxHeight: collapseProgress.interpolate({ inputRange: [0, 1], outputRange: [26, 0] }),
+          opacity: collapseProgress,
+          overflow: 'hidden',
+        }}>
+        <PlaybackProgress
+          value={progress}
+          onSeek={onSeek}
+          style={{ marginTop: theme.spacing.sm }}
+        />
+      </Animated.View>
       {isBuffering ? (
         <Text variant="micro" tone="tertiary" style={{ marginTop: 2 }}>
           Buffering…
@@ -255,6 +287,8 @@ export function GlassMiniPlayer({
       cornerRadius={theme.radius.lg}
       tintColor={tintColor}
       tintSecondary={tintSecondary}
+      // Floating chrome: on Android it samples the shell's shared blur target.
+      backdropBlur
       pressed={surfacePressed}
       style={[padding, style]}>
       {content}

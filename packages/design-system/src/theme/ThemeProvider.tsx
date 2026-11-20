@@ -26,6 +26,8 @@ export interface ThemeContextValue {
   reducedMotion: boolean;
   /** True when the OS asks for reduced transparency. */
   reducedTransparency: boolean;
+  /** True when the OS asks for increased contrast. */
+  increasedContrast: boolean;
 }
 
 export const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -47,6 +49,7 @@ export function ThemeProvider({ children, initialMode = 'light' }: ThemeProvider
   const [mode, setModeState] = useState<ThemeMode>(() => readStoredThemeMode() ?? initialMode);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [reducedTransparency, setReducedTransparency] = useState(false);
+  const [increasedContrast, setIncreasedContrast] = useState(false);
 
   // React Native Web's Appearance subscription does not consistently receive
   // browser emulation changes, so subscribe to the media query directly.
@@ -131,14 +134,43 @@ export function ThemeProvider({ children, initialMode = 'light' }: ThemeProvider
     };
   }, []);
 
+  // Increased contrast is the other half of the accessibility contract for a
+  // material built on translucency: it does not mean "less glass", it means the
+  // glass must stop being the only thing separating text from artwork. Web
+  // exposes a live media query; Android answers once at mount.
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+      const query = window.matchMedia('(prefers-contrast: more)');
+      setIncreasedContrast(query.matches);
+      const onChange = (event: MediaQueryListEvent) => setIncreasedContrast(event.matches);
+      query.addEventListener('change', onChange);
+      return () => query.removeEventListener('change', onChange);
+    }
+
+    const accessibility = AccessibilityInfo as typeof AccessibilityInfo & {
+      isHighTextContrastEnabled?: () => Promise<boolean>;
+    };
+    let cancelled = false;
+    accessibility.isHighTextContrastEnabled?.()
+      .then((enabled) => {
+        if (!cancelled) setIncreasedContrast(enabled);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const setMode = useCallback((next: ThemeMode) => {
     setModeState(next);
     writeStoredThemeMode(next);
   }, []);
 
   const value = useMemo<ThemeContextValue>(
-    () => ({ theme, mode, scheme, setMode, reducedMotion, reducedTransparency }),
-    [theme, mode, scheme, setMode, reducedMotion, reducedTransparency],
+    () => ({ theme, mode, scheme, setMode, reducedMotion, reducedTransparency, increasedContrast }),
+    [theme, mode, scheme, setMode, reducedMotion, reducedTransparency, increasedContrast],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

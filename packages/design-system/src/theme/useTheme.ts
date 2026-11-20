@@ -30,3 +30,8 @@ export function useReducedMotion(): boolean {
 export function useReducedTransparency(): boolean {
   return useThemeContext().reducedTransparency;
 }
+
+/** OS increased-contrast preference, shared through the theme provider. */
+export function useIncreasedContrast(): boolean {
+  return useThemeContext().increasedContrast;
+}

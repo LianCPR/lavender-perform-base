@@ -11,6 +11,12 @@ export interface GlassTabBarProps {
   items: NavItem[];
   activeKey: string;
   onSelect: (item: NavItem) => void;
+  /**
+   * Ambient light from the playing cover. The bar only picks up its temperature,
+   * so the wash is held well below the mini player's.
+   */
+  tintColor?: string;
+  tintSecondary?: string;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -26,10 +32,17 @@ interface TabFrame {
  * than four separate highlights. The same idea is reproduced here with shared
  * geometry: the bar measures each tab once, then one indicator springs between
  * measured frames. It stretches slightly along the direction of travel so the
- * material reads as liquid in motion, and it is the only element that carries
- * the lavender selection tint.
+ * material reads as liquid in motion. The lens itself is clear glass — no fill
+ * and no outline — so selection is carried by the active icon and label alone.
  */
-export function GlassTabBar({ items, activeKey, onSelect, style }: GlassTabBarProps) {
+export function GlassTabBar({
+  items,
+  activeKey,
+  onSelect,
+  tintColor,
+  tintSecondary,
+  style,
+}: GlassTabBarProps) {
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
   const itemHeight = theme.layout.tabBarHeight - theme.spacing.sm;
@@ -111,6 +124,11 @@ export function GlassTabBar({ items, activeKey, onSelect, style }: GlassTabBarPr
     <GlassSurface
       material="navigation"
       cornerRadius={theme.radius.pill}
+      // Floating chrome: on Android it samples the shell's shared blur target.
+      backdropBlur
+      tintColor={tintColor}
+      tintSecondary={tintSecondary}
+      tintOpacity={0.55}
       style={[
         {
           height: theme.layout.tabBarHeight,
@@ -120,7 +138,8 @@ export function GlassTabBar({ items, activeKey, onSelect, style }: GlassTabBarPr
         style,
       ]}>
       <View style={{ position: 'relative', height: itemHeight }}>
-        {/* Selection lens: the one piece of lavender in the bar. */}
+        {/* Selection lens: clear glass. It carries no tint and no outline of its
+            own — the active icon and label are the only lavender in the bar. */}
         {activeFrame ? (
           <Animated.View
             testID="tab-lens"
@@ -132,11 +151,7 @@ export function GlassTabBar({ items, activeKey, onSelect, style }: GlassTabBarPr
               width: indicatorWidth,
               height: itemHeight,
               borderRadius: theme.radius.pill,
-              backgroundColor: theme.colors.navActiveBackground,
-              borderWidth: 0.5,
-              borderTopWidth: 1,
-              borderColor: theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.30)',
-              borderTopColor: theme.isDark ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.64)',
+              backgroundColor: 'transparent',
               overflow: 'hidden',
               transform: [
                 { translateX: offset },
@@ -150,12 +165,32 @@ export function GlassTabBar({ items, activeKey, onSelect, style }: GlassTabBarPr
             }}>
             <LinearGradient
               colors={theme.isDark
-                ? ['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.02)', 'rgba(0,0,0,0.12)']
-                : ['rgba(255,255,255,0.34)', 'rgba(255,255,255,0.04)', 'rgba(87,45,110,0.06)']}
+                ? ['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.01)', 'rgba(0,0,0,0.06)']
+                : ['rgba(255,255,255,0.30)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.00)']}
               locations={[0, 0.55, 1]}
               start={{ x: 0.3, y: 0 }}
               end={{ x: 0.7, y: 1 }}
               style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+            />
+            {/*
+             * The selected slot, without a filled capsule: a short accent rule
+             * under the tab. It is the only shape that survives when the lens
+             * itself is clear, and it travels with the lens rather than
+             * cross-fading, so selection still reads as one moving light.
+             */}
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                bottom: 6,
+                left: '50%',
+                marginLeft: -9,
+                width: 18,
+                height: 2,
+                borderRadius: 1,
+                backgroundColor: theme.colors.accent,
+                opacity: 0.85,
+              }}
             />
           </Animated.View>
         ) : null}

@@ -139,6 +139,15 @@ export function NavigationItem({
                   lineHeight: 13,
                   letterSpacing: 0,
                   fontWeight: active ? '700' : theme.typography.micro.fontWeight,
+                  // The bar is clear, so the label can sit over any cover. This
+                  // halo is the closest a painted material gets to vibrancy: it
+                  // holds the glyphs off the backdrop without adding a scrim or
+                  // raising the glass tint.
+                  textShadowColor: theme.isDark
+                    ? 'rgba(0,0,0,0.45)'
+                    : 'rgba(255,255,255,0.55)',
+                  textShadowRadius: theme.isDark ? 6 : 8,
+                  textShadowOffset: { width: 0, height: 0 },
                 }}>
                 {label}
               </Text>

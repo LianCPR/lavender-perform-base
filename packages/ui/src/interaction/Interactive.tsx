@@ -15,6 +15,23 @@ import {
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
+interface FocusTargetLike {
+  matches?: (selector: string) => boolean;
+}
+
+/**
+ * The inset ring is a keyboard affordance. Web also focuses what the pointer
+ * presses, so a tap would otherwise leave a coloured outline on the control it
+ * just selected; only keyboard focus earns the ring.
+ */
+function focusIsKeyboardDriven(event: unknown): boolean {
+  if (Platform.OS !== 'web') return true;
+  const target = (event as { nativeEvent?: { target?: FocusTargetLike } } | null)?.nativeEvent
+    ?.target;
+  if (!target?.matches) return true;
+  return target.matches(':focus-visible');
+}
+
 export interface InteractionState {
   hovered: boolean;
   pressed: boolean;
@@ -120,7 +137,9 @@ export function Interactive({
         setHovered(false);
         setPressed(false);
       }}
-      onFocus={() => setFocused(true)}
+      onFocus={(event) => {
+        if (focusIsKeyboardDriven(event)) setFocused(true);
+      }}
       onBlur={() => setFocused(false)}
       style={[
         style,
