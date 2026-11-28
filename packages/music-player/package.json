@@ -6,7 +6,8 @@
   "types": "src/index.ts",
   "sideEffects": false,
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test src/statusCommit.test.ts"
   },
   "dependencies": {
     "@lavender/shared": "*",

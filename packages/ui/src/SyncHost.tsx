@@ -169,7 +169,7 @@ export function SyncHost({ children }: { children: ReactNode }) {
             favoriteTrackIds: patch.favoriteTrackIds ?? current.favoriteTrackIds,
             recentTrackIds: patch.recentTrackIds ?? current.recentTrackIds,
             playlists: patch.playlists ?? current.playlists,
-            preferences: patch.preferences ?? current.preferences,
+            preferences: { ...current.preferences, ...(patch.preferences ?? {}) },
             imports: current.imports,
             listeningHistory: patch.listeningHistory ?? current.listeningHistory,
             historyDeletedIds: current.historyDeletedIds,

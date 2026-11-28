@@ -1,180 +1,122 @@
 import type { GlassMaterials } from '../tokens/glass';
 
 /**
- * Transparent, layered materials shared by native blur and web backdrop blur.
+ * Dark Liquid Glass materials.
  *
- * The hierarchy is intentionally narrow: chrome (navigation, player) keeps
- * enough body to hold text over artwork, while content-level glass stays close
- * to a lens — a little blur, a little tint, and edge light rather than a fill.
- * `clear` is the exception at the light end: it is the *least* tinted material,
- * for a rail that floats beside content rather than over it.
+ * The page is pure black, so the material cannot rely on a white backdrop to
+ * create body. The rule is optical, not decorative: the *blur* and the *rim*
+ * carry the material, the paint only holds label contrast. A heavy tint is what
+ * turns glass into a dark panel, so every chrome tint here stays low and the
+ * brightness/saturation lifts the content underneath instead.
  *
- * Balance rules, learned the hard way:
- * - The flat fill must stay low (0.16–0.45). A 60%+ white wash over a near-white
- *   page is what turns glass into a grey slab.
- * - Colour comes from saturation in the backdrop, not from paint on the glass.
- * - Depth comes from a thin rim that transmits a clearer image than the body,
- *   a directional top bloom and a tight contact shadow — not from a wider box
- *   shadow or a brighter border.
- * - Edge light is graded, not uniform: `rimLight` is only the *source* colour,
- *   and the optics profile decides how much of it reaches each edge.
+ * Hierarchy:
+ * - `thin`/`regular`/`thick` — interactive content glass.
+ * - `clear` — the tablet rail, which sits beside content.
+ * - `navigation`/`player`/`overlay` — floating chrome over scrolling content.
+ * - `lens` — the travelling selection capsule inside the tab bar.
+ *
+ * Chrome bodies are deliberately clearer than the content materials: the bar
+ * must read as a piece of glass floating over the page, not as a dark shelf
+ * pasted on top of it. Legibility comes from the rim light, the top bloom and
+ * the small text halo in `NavigationItem`, not from opacity.
  */
-export const lightGlass: GlassMaterials = {
+export const darkGlass: GlassMaterials = {
   thin: {
-    intensity: 24, blurPx: 12, saturation: 165, brightness: 1.02,
-    tint: 'rgba(255,255,255,0.22)',
-    border: 'rgba(86,74,96,0.10)', borderWidth: 0.8,
-    highlight: 'rgba(255,255,255,0.26)', highlightHeight: 26,
-    shadowColor: '#514653', shadowOpacity: 0.035, shadowRadius: 10, shadowOffsetY: 3,
-    refractionWidth: 6, refractionBlurPx: 2, refractionSaturation: 215, refractionScale: 1.02, bevelWidth: 2,
-    contrast: 103, settledTint: 'rgba(250,248,251,0.12)',
-    rimLight: 'rgba(255,255,255,0.55)', caustic: 'rgba(255,248,255,0.10)',
-    contactShadowOpacity: 0.03, optics: 'chip',
+    intensity: 20, blurPx: 16, saturation: 150, brightness: 1.04,
+    tint: 'rgba(20,20,24,0.24)',
+    border: 'rgba(255,255,255,0.10)', borderWidth: 0.8,
+    highlight: 'rgba(255,255,255,0.10)', highlightHeight: 24,
+    shadowColor: '#000000', shadowOpacity: 0.22, shadowRadius: 14, shadowOffsetY: 4,
+    refractionWidth: 8, refractionBlurPx: 2.4, refractionSaturation: 190, refractionScale: 1.02, bevelWidth: 2.5,
+    contrast: 108, settledTint: 'rgba(0,0,0,0.10)',
+    rimLight: 'rgba(255,255,255,0.30)', caustic: 'rgba(255,255,255,0.07)',
+    contactShadowOpacity: 0.08, optics: 'chip',
   },
   regular: {
-    intensity: 32, blurPx: 16, saturation: 170, brightness: 1.02,
-    tint: 'rgba(255,255,255,0.26)',
-    border: 'rgba(86,74,96,0.11)', borderWidth: 0.8,
-    highlight: 'rgba(255,255,255,0.30)', highlightHeight: 28,
-    shadowColor: '#514653', shadowOpacity: 0.045, shadowRadius: 14, shadowOffsetY: 4,
-        refractionWidth: 8, refractionBlurPx: 2.5, refractionSaturation: 220, refractionScale: 1.03, bevelWidth: 2.5,
-    contrast: 104, settledTint: 'rgba(250,248,251,0.14)',
-    rimLight: 'rgba(255,255,255,0.58)', caustic: 'rgba(255,248,255,0.11)',
-    contactShadowOpacity: 0.035, optics: 'panel',
+    intensity: 28, blurPx: 22, saturation: 155, brightness: 1.04,
+    tint: 'rgba(18,18,22,0.28)',
+    border: 'rgba(255,255,255,0.11)', borderWidth: 0.8,
+    highlight: 'rgba(255,255,255,0.11)', highlightHeight: 26,
+    shadowColor: '#000000', shadowOpacity: 0.26, shadowRadius: 18, shadowOffsetY: 6,
+    refractionWidth: 10, refractionBlurPx: 2.6, refractionSaturation: 200, refractionScale: 1.03, bevelWidth: 3,
+    contrast: 109, settledTint: 'rgba(0,0,0,0.12)',
+    rimLight: 'rgba(255,255,255,0.34)', caustic: 'rgba(255,255,255,0.08)',
+    contactShadowOpacity: 0.10, optics: 'panel',
   },
   thick: {
-    intensity: 42, blurPx: 20, saturation: 175, brightness: 1.03,
-    tint: 'rgba(252,250,253,0.34)',
-    border: 'rgba(86,74,96,0.12)', borderWidth: 0.85,
-    highlight: 'rgba(255,255,255,0.32)', highlightHeight: 30,
-    shadowColor: '#514653', shadowOpacity: 0.055, shadowRadius: 16, shadowOffsetY: 5,
-    refractionWidth: 10, refractionBlurPx: 3, refractionSaturation: 225, refractionScale: 1.03, bevelWidth: 3,
-    contrast: 104, settledTint: 'rgba(250,248,251,0.16)',
-    rimLight: 'rgba(255,255,255,0.62)', caustic: 'rgba(255,248,255,0.12)',
-    contactShadowOpacity: 0.04, optics: 'panel',
+    intensity: 36, blurPx: 26, saturation: 160, brightness: 1.03,
+    tint: 'rgba(16,16,20,0.34)',
+    border: 'rgba(255,255,255,0.12)', borderWidth: 0.85,
+    highlight: 'rgba(255,255,255,0.12)', highlightHeight: 28,
+    shadowColor: '#000000', shadowOpacity: 0.32, shadowRadius: 22, shadowOffsetY: 8,
+    refractionWidth: 12, refractionBlurPx: 3, refractionSaturation: 205, refractionScale: 1.03, bevelWidth: 3.5,
+    contrast: 109, settledTint: 'rgba(0,0,0,0.14)',
+    rimLight: 'rgba(255,255,255,0.38)', caustic: 'rgba(255,255,255,0.09)',
+    contactShadowOpacity: 0.11, optics: 'panel',
   },
   clear: {
-    intensity: 40, blurPx: 26, saturation: 175, brightness: 1.03,
-    tint: 'rgba(255,255,255,0.17)',
-    border: 'rgba(86,74,96,0.11)', borderWidth: 0.8,
-    highlight: 'rgba(255,255,255,0.28)', highlightHeight: 24,
-    shadowColor: '#514653', shadowOpacity: 0.07, shadowRadius: 20, shadowOffsetY: 6,
-    refractionWidth: 9, refractionBlurPx: 5, refractionSaturation: 235, refractionScale: 1.04, bevelWidth: 3,
-    contrast: 105, settledTint: 'rgba(250,248,251,0.12)',
-    rimLight: 'rgba(255,255,255,0.62)', caustic: 'rgba(255,248,255,0.13)',
-    contactShadowOpacity: 0.035, optics: 'chrome',
+    intensity: 32, blurPx: 30, saturation: 165, brightness: 1.02,
+    tint: 'rgba(14,14,18,0.20)',
+    border: 'rgba(255,255,255,0.11)', borderWidth: 0.8,
+    highlight: 'rgba(255,255,255,0.10)', highlightHeight: 22,
+    shadowColor: '#000000', shadowOpacity: 0.34, shadowRadius: 26, shadowOffsetY: 10,
+    refractionWidth: 10, refractionBlurPx: 6, refractionSaturation: 220, refractionScale: 1.04, bevelWidth: 3,
+    contrast: 110, settledTint: 'rgba(0,0,0,0.10)',
+    rimLight: 'rgba(255,255,255,0.40)', caustic: 'rgba(255,255,255,0.09)',
+    contactShadowOpacity: 0.10, optics: 'chrome',
   },
   navigation: {
-    intensity: 62, blurPx: 30, saturation: 210, brightness: 1.02,
-    tint: 'rgba(252,250,253,0.20)',
-    border: 'rgba(86,74,96,0.18)', borderWidth: 1,
-        highlight: 'rgba(255,255,255,0.16)', highlightHeight: 22,
-    shadowColor: '#514653', shadowOpacity: 0.10, shadowRadius: 26, shadowOffsetY: 8,
-    refractionWidth: 12, refractionBlurPx: 6, refractionSaturation: 245, refractionScale: 1.05, bevelWidth: 6,
-    contrast: 106, settledTint: 'rgba(251,249,252,0.07)',
-        rimLight: 'rgba(255,255,255,0.74)', caustic: 'rgba(255,248,255,0.16)',
-    contactShadowOpacity: 0.05, optics: 'chrome',
+    // Floating bottom chrome. The body is clear glass — the content underneath
+    // stays visible and coloured, just diffused — and the silhouette is defined
+    // by a thin, bright lens rim instead of a dark fill.
+    intensity: 44, blurPx: 44, saturation: 140, brightness: 1.03,
+    tint: 'rgba(16,16,20,0.34)',
+    border: 'rgba(255,255,255,0.16)', borderWidth: 1,
+    highlight: 'rgba(255,255,255,0.14)', highlightHeight: 20,
+    shadowColor: '#000000', shadowOpacity: 0.34, shadowRadius: 30, shadowOffsetY: 10,
+    refractionWidth: 14, refractionBlurPx: 2, refractionSaturation: 185, refractionScale: 1.045, bevelWidth: 5,
+    contrast: 112, settledTint: 'rgba(0,0,0,0.12)',
+    rimLight: 'rgba(255,255,255,0.46)', caustic: 'rgba(255,255,255,0.11)',
+    contactShadowOpacity: 0.14, optics: 'chrome',
   },
   player: {
-    intensity: 60, blurPx: 30, saturation: 205, brightness: 1.02,
-    tint: 'rgba(252,250,253,0.20)',
-    border: 'rgba(86,74,96,0.17)', borderWidth: 1,
-        highlight: 'rgba(255,255,255,0.15)', highlightHeight: 22,
-    shadowColor: '#514653', shadowOpacity: 0.10, shadowRadius: 22, shadowOffsetY: 7,
-    refractionWidth: 11, refractionBlurPx: 6, refractionSaturation: 240, refractionScale: 1.045, bevelWidth: 5,
-    contrast: 105, settledTint: 'rgba(251,249,252,0.07)',
-        rimLight: 'rgba(255,255,255,0.70)', caustic: 'rgba(255,248,255,0.15)',
-    contactShadowOpacity: 0.05, optics: 'chrome',
+    intensity: 40, blurPx: 26, saturation: 150, brightness: 1.05,
+    tint: 'rgba(16,16,20,0.30)',
+    border: 'rgba(255,255,255,0.13)', borderWidth: 1,
+    highlight: 'rgba(255,255,255,0.13)', highlightHeight: 22,
+    shadowColor: '#000000', shadowOpacity: 0.32, shadowRadius: 26, shadowOffsetY: 9,
+    refractionWidth: 12, refractionBlurPx: 2.4, refractionSaturation: 185, refractionScale: 1.045, bevelWidth: 5,
+    contrast: 111, settledTint: 'rgba(0,0,0,0.12)',
+    rimLight: 'rgba(255,255,255,0.42)', caustic: 'rgba(255,255,255,0.11)',
+    contactShadowOpacity: 0.12, optics: 'chrome',
   },
   overlay: {
-    intensity: 62, blurPx: 40, saturation: 160, brightness: 1.02,
-    tint: 'rgba(250,250,251,0.30)',
-    border: 'rgba(86,74,96,0.12)', borderWidth: 0.9,
-    highlight: 'rgba(255,255,255,0.34)', highlightHeight: 30,
-    shadowColor: '#514653', shadowOpacity: 0.09, shadowRadius: 28, shadowOffsetY: 10,
-    refractionWidth: 12, refractionBlurPx: 5, refractionSaturation: 220, refractionScale: 1.03, bevelWidth: 3,
-    contrast: 103, settledTint: 'rgba(250,248,251,0.14)',
-    rimLight: 'rgba(255,255,255,0.62)', caustic: 'rgba(255,248,255,0.12)',
+    intensity: 62, blurPx: 40, saturation: 150, brightness: 0.98,
+    tint: 'rgba(12,12,16,0.46)',
+    border: 'rgba(255,255,255,0.13)', borderWidth: 0.9,
+    highlight: 'rgba(255,255,255,0.12)', highlightHeight: 30,
+    shadowColor: '#000000', shadowOpacity: 0.46, shadowRadius: 36, shadowOffsetY: 14,
+    refractionWidth: 12, refractionBlurPx: 5, refractionSaturation: 190, refractionScale: 1.03, bevelWidth: 3,
+    contrast: 108, settledTint: 'rgba(0,0,0,0.16)',
+    rimLight: 'rgba(255,255,255,0.36)', caustic: 'rgba(255,255,255,0.10)',
+    contactShadowOpacity: 0.14, optics: 'chrome',
+  },
+  // The selected tab: a small piece of lavender-tinted glass floating inside the
+  // bar. Its saturation stays close to neutral so the artwork behind it cannot
+  // bloom into a coloured orb; the selection reads through the faint tint, the
+  // brighter rim and the accent mark, not through amplified background colour.
+  lens: {
+    intensity: 26, blurPx: 26, saturation: 150, brightness: 1.05,
+    tint: 'rgba(196,183,255,0.07)',
+    border: 'rgba(255,255,255,0.30)', borderWidth: 1,
+    highlight: 'rgba(255,255,255,0.20)', highlightHeight: 30,
+    shadowColor: '#000000', shadowOpacity: 0.10, shadowRadius: 8, shadowOffsetY: 2,
+    refractionWidth: 10, refractionBlurPx: 1.5, refractionSaturation: 210, refractionScale: 1.05, bevelWidth: 7,
+    contrast: 112, settledTint: 'rgba(196,183,255,0.03)',
+    rimLight: 'rgba(255,255,255,0.62)', caustic: 'rgba(226,214,255,0.16)',
     contactShadowOpacity: 0.04, optics: 'chrome',
   },
 };
 
-export const darkGlass: GlassMaterials = {
-  thin: {
-    intensity: 24, blurPx: 12, saturation: 155, brightness: 0.96,
-    tint: 'rgba(30,28,36,0.24)',
-    border: 'rgba(255,255,255,0.10)', borderWidth: 0.8,
-    highlight: 'rgba(255,255,255,0.10)', highlightHeight: 26,
-    shadowColor: '#000000', shadowOpacity: 0.16, shadowRadius: 10, shadowOffsetY: 3,
-    refractionWidth: 6, refractionBlurPx: 2, refractionSaturation: 200, refractionScale: 1.02, bevelWidth: 2,
-    contrast: 104, settledTint: 'rgba(10,9,14,0.14)',
-    rimLight: 'rgba(255,255,255,0.24)', caustic: 'rgba(255,255,255,0.045)',
-    contactShadowOpacity: 0.06, optics: 'chip',
-  },
-  regular: {
-    intensity: 32, blurPx: 16, saturation: 158, brightness: 0.95,
-    tint: 'rgba(30,28,36,0.30)',
-    border: 'rgba(255,255,255,0.11)', borderWidth: 0.8,
-    highlight: 'rgba(255,255,255,0.12)', highlightHeight: 28,
-    shadowColor: '#000000', shadowOpacity: 0.20, shadowRadius: 14, shadowOffsetY: 4,
-        refractionWidth: 8, refractionBlurPx: 2.5, refractionSaturation: 205, refractionScale: 1.03, bevelWidth: 2.5,
-    contrast: 105, settledTint: 'rgba(10,9,14,0.16)',
-    rimLight: 'rgba(255,255,255,0.26)', caustic: 'rgba(255,255,255,0.05)',
-    contactShadowOpacity: 0.07, optics: 'panel',
-  },
-  thick: {
-    intensity: 42, blurPx: 20, saturation: 162, brightness: 0.94,
-    tint: 'rgba(28,26,34,0.38)',
-    border: 'rgba(255,255,255,0.12)', borderWidth: 0.85,
-    highlight: 'rgba(255,255,255,0.14)', highlightHeight: 30,
-    shadowColor: '#000000', shadowOpacity: 0.24, shadowRadius: 16, shadowOffsetY: 5,
-    refractionWidth: 10, refractionBlurPx: 3, refractionSaturation: 210, refractionScale: 1.03, bevelWidth: 3,
-    contrast: 105, settledTint: 'rgba(8,7,12,0.18)',
-    rimLight: 'rgba(255,255,255,0.28)', caustic: 'rgba(255,255,255,0.06)',
-    contactShadowOpacity: 0.08, optics: 'panel',
-  },
-  clear: {
-    intensity: 38, blurPx: 26, saturation: 165, brightness: 0.94,
-    tint: 'rgba(26,24,32,0.22)',
-    border: 'rgba(255,255,255,0.12)', borderWidth: 0.8,
-    highlight: 'rgba(255,255,255,0.13)', highlightHeight: 24,
-    shadowColor: '#000000', shadowOpacity: 0.30, shadowRadius: 22, shadowOffsetY: 7,
-    refractionWidth: 9, refractionBlurPx: 5, refractionSaturation: 220, refractionScale: 1.04, bevelWidth: 3,
-    contrast: 106, settledTint: 'rgba(10,9,14,0.14)',
-    rimLight: 'rgba(255,255,255,0.34)', caustic: 'rgba(255,255,255,0.07)',
-    contactShadowOpacity: 0.07, optics: 'chrome',
-  },
-  navigation: {
-    intensity: 62, blurPx: 30, saturation: 200, brightness: 0.94,
-    tint: 'rgba(24,22,30,0.30)',
-    border: 'rgba(255,255,255,0.16)', borderWidth: 1,
-        highlight: 'rgba(255,255,255,0.11)', highlightHeight: 24,
-    shadowColor: '#000000', shadowOpacity: 0.34, shadowRadius: 28, shadowOffsetY: 9,
-    refractionWidth: 12, refractionBlurPx: 6, refractionSaturation: 230, refractionScale: 1.045, bevelWidth: 3,
-    contrast: 108, settledTint: 'rgba(8,7,12,0.10)',
-    rimLight: 'rgba(255,255,255,0.38)', caustic: 'rgba(255,255,255,0.08)',
-    contactShadowOpacity: 0.10, optics: 'chrome',
-  },
-  player: {
-    intensity: 60, blurPx: 30, saturation: 195, brightness: 0.94,
-    tint: 'rgba(24,22,30,0.28)',
-    border: 'rgba(255,255,255,0.16)', borderWidth: 1,
-        highlight: 'rgba(255,255,255,0.11)', highlightHeight: 22,
-    shadowColor: '#000000', shadowOpacity: 0.34, shadowRadius: 24, shadowOffsetY: 8,
-    refractionWidth: 11, refractionBlurPx: 6, refractionSaturation: 230, refractionScale: 1.04, bevelWidth: 3,
-    contrast: 107, settledTint: 'rgba(8,7,12,0.10)',
-    rimLight: 'rgba(255,255,255,0.36)', caustic: 'rgba(255,255,255,0.07)',
-    contactShadowOpacity: 0.10, optics: 'chrome',
-  },
-  overlay: {
-    intensity: 62, blurPx: 40, saturation: 158, brightness: 0.94,
-    tint: 'rgba(30,30,36,0.34)',
-    border: 'rgba(255,255,255,0.14)', borderWidth: 0.9,
-    highlight: 'rgba(255,255,255,0.18)', highlightHeight: 30,
-    shadowColor: '#000000', shadowOpacity: 0.30, shadowRadius: 30, shadowOffsetY: 10,
-        refractionWidth: 12, refractionBlurPx: 5, refractionSaturation: 205, refractionScale: 1.03, bevelWidth: 3,
-    contrast: 104, settledTint: 'rgba(10,9,14,0.16)',
-    rimLight: 'rgba(255,255,255,0.26)', caustic: 'rgba(255,255,255,0.07)',
-    contactShadowOpacity: 0.08, optics: 'chrome',
-  },
-};
+/** Dark-only product: the light export is the same material set. */
+export const lightGlass: GlassMaterials = darkGlass;

@@ -1,9 +1,11 @@
 # Lavender Music — Online Music Providers (Phase 08)
 
-Phase 08 adds an optional, provider-independent online catalog on top of the
-local-first player. The first authorized source is **Audius**; the architecture
-is ready for other providers, but no other provider is registered or presented
-as supported.
+Phase 08 added an optional, provider-independent online catalog on top of the
+local-first player. Two sources are implemented and ready: **Audius** (open
+catalog, authorized MP3 streaming, Home discovery) and the **Internet Archive**
+(public-domain / Creative Commons items, played from their own files, including
+real FLAC). The credentialed providers are registered with an explicit status
+and no search or playback methods.
 
 The local library remains the default. With no network connection, with online
 music disabled, or when a provider fails, imported files and every Phase 01–07

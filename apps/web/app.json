@@ -5,12 +5,18 @@
     "version": "0.1.0",
     "scheme": "lavendermusic",
     "userInterfaceStyle": "automatic",
+  "icon": "./assets/lavender-icon.png",
     "platforms": [
       "web"
     ],
     "web": {
       "bundler": "metro",
-      "output": "single"
+    "output": "single",
+    "favicon": "./assets/lavender-icon.png",
+    "name": "Lavender Music",
+    "shortName": "Lavender",
+    "themeColor": "#08070C",
+    "backgroundColor": "#08070C"
     },
     "plugins": [
       "expo-router"

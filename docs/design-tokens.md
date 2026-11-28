@@ -15,60 +15,61 @@ the palette icon in the mobile header).
 
 | Token | Hex | Allowed use |
 | --- | --- | --- |
-| `brand.dustyRose` | `#A7819A` | Primary accent (light), progress, favorites |
-| `brand.lavenderPink` | `#EABEDF` | Secondary accent, progress gradient, dark accent |
+| `brand.lavender` | `#7C5CE6` | Logo, active navigation, Play, progress, favorites |
+| `brand.lavenderDeep` | `#6D4AE0` | Filled primary controls and accent text on white |
+| `brand.lavenderLight` | `#A78BFA` | Accent on dark surfaces, progress gradient end |
+| `brand.lavenderPale` | `#DDD3FF` | Pale identity reference only |
+| `brand.dustyRose` | `#A7819A` | Legacy artwork reference |
+| `brand.lavenderPink` | `#EABEDF` | Legacy artwork reference |
 | `brand.royalPurple` | `#412057` | Deep identity reference; avoid broad interface fills |
-| `brand.mutedLavender` | `#C6ACB7` | Dark-mode primary accent |
-| `brand.paleLavender` | `#DCCDEE` | Light-mode primary controls and selected surfaces |
+| `brand.mutedLavender` | `#C6ACB7` | Legacy artwork reference |
+| `brand.paleLavender` | `#DCCDEE` | Legacy artwork reference |
 | `brand.midnight` | `#161123` | Dark depth reference (artwork, shadow) |
 
 Neutral ramp `neutral.0 … neutral.1000` supplies every gray. Brand colors are
-never page backgrounds.
+never page backgrounds: only logo, selected navigation, active icons, Play,
+progress and favorite states may use lavender.
 
 ### 1.2 Semantic colors — `theme/colors.ts`
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| `background` | `#FFFFFF` | `#000000` |
-| `backgroundElevated` | `#FFFFFF` | `#303036` |
-| `surface` | `#FFFFFF` | `#242428` |
-| `surfaceMuted` | `#F2F1F4` | `#2A2A30` |
-| `surfaceStrong` | `#EBE9EF` | `#303036` |
-| `text` | `#252329` | `#F5F5F7` |
-| `textSecondary` | `#85818B` | `#A1A1AA` |
-| `textTertiary` | `#85818B` | `#85858D` |
-| `border` | `rgba(37,35,41,.075)` | `rgba(255,255,255,.10)` |
-| `borderStrong` | `rgba(37,35,41,.13)` | `rgba(255,255,255,.20)` |
-| `divider` | `rgba(37,35,41,.065)` | `rgba(255,255,255,.07)` |
-| `accent` | `#A7819A` | `#C6ACB7` |
-| `accentText` | `#765B78` | `#EABEDF` |
-| `accentSoft` | `#EABEDF` | `#EABEDF` |
-| `accentStrong` | `#DCCDEE` | `#C6ACB7` |
-| `onAccent` | `#302634` | `#252329` |
-| `accentSubtle` | lavender 42% | pink 16% |
-| `accentGradient` | `#A7819A → #EABEDF` | `#8E6C86 → #C6ACB7` |
-| `favorite` | `#A7819A` | `#EABEDF` |
-| `progressTrack` | `rgba(32,32,36,.12)` | `rgba(255,255,255,.14)` |
-| `progressFill` | `#A7819A → #EABEDF` | `#A7819A → #EABEDF` |
-| `overlay` | `rgba(250,250,250,.76)` | `rgba(23,23,26,.72)` |
-| `scrim` | `rgba(20,18,26,.42)` | `rgba(6,5,9,.58)` |
-| `inputBackground` | `rgba(255,255,255,.62)` | `rgba(255,255,255,.06)` |
-| `navActiveBackground` | purple 24% | pink 24% |
-| `navActiveText` | `#6A2D78` | `#F4B8EE` |
-| `navIdleText` | `#635E6A` | `#C2BCCB` |
-| `neon` | `#C24BFF` | `#D96BFF` |
-| `neonGlow` | `#C24BFF` 55% | `#D96BFF` 62% |
-| `neonBody` | `rgba(26,5,40,.80)` | `rgba(10,1,16,.78)` |
-| `neonText` | `#F3E4FF` | `#EADDFF` |
-| `neonActive` | `#E6A1FF` | `#F4BAFF` |
-| `hover` | `rgba(27,25,32,.045)` | `rgba(255,255,255,.06)` |
-| `pressed` | `rgba(27,25,32,.075)` | `rgba(255,255,255,.10)` |
-| `focusRing` | `#A7819A` | `#EABEDF` |
-| `danger` | `#A84252` | `#E79AA6` |
+| `background` | `#FFFFFF` | `#212121` |
+| `backgroundElevated` | `#FFFFFF` | `#2A2A2A` |
+| `surface` | `#FAFAFA` | `#2A2A2A` |
+| `surfaceMuted` | `#F4F4F5` | `#242424` |
+| `surfaceStrong` | `#EBEBEB` | `#333333` |
+| `text` | `#171717` | `#ECECEC` |
+| `textSecondary` | `#737373` | `#A1A1AA` |
+| `textTertiary` | `#9B9B9F` | `#8A8A90` |
+| `border` | `rgba(23,23,23,.10)` | `rgba(255,255,255,.10)` |
+| `borderStrong` | `rgba(23,23,23,.18)` | `rgba(255,255,255,.18)` |
+| `divider` | `rgba(23,23,23,.07)` | `rgba(255,255,255,.07)` |
+| `accent` | `#7C5CE6` | `#A78BFA` |
+| `accentText` | `#6D4AE0` | `#C4B5FD` |
+| `accentVivid` | `#7C5CE6` | `#C4B5FD` |
+| `accentSoft` | `#A78BFA` | `#A78BFA` |
+| `accentStrong` | `#6D4AE0` | `#7C5CE6` |
+| `onAccent` | `#FFFFFF` | `#FFFFFF` |
+| `accentSubtle` | lavender 12% | lavender 14% |
+| `accentGradient` | `#7C5CE6 → #A78BFA` | `#8B6FE8 → #C4B5FD` |
+| `favorite` | `#7C5CE6` | `#A78BFA` |
+| `progressTrack` | `rgba(23,23,23,.12)` | `rgba(255,255,255,.14)` |
+| `progressFill` | `#7C5CE6 → #A78BFA` | `#8B6FE8 → #C4B5FD` |
+| `overlay` | `rgba(255,255,255,.78)` | `rgba(33,33,33,.80)` |
+| `scrim` | `rgba(0,0,0,.42)` | `rgba(0,0,0,.58)` |
+| `inputBackground` | `rgba(255,255,255,.70)` | `rgba(255,255,255,.06)` |
+| `navActiveBackground` | lavender 12% | lavender 16% |
+| `navActiveText` | `#5B3DC8` | `#C4B5FD` |
+| `navIdleText` | `#6B6B70` | `#A1A1AA` |
+| `hover` | `rgba(23,23,23,.05)` | `rgba(255,255,255,.06)` |
+| `pressed` | `rgba(23,23,23,.08)` | `rgba(255,255,255,.10)` |
+| `focusRing` | `#7C5CE6` | `#A78BFA` |
+| `danger` | `#B42318` | `#FDA29B` |
 | `dangerSubtle` | danger 12% | danger 16% |
-| `success` | `#41705A` | `#8FBFA6` |
-| `skeleton` | `#E9E6EE` | `#2E2938` |
-| `skeletonHighlight` | `#F4F2F7` | `#3C3648` |
+| `success` | `#067647` | `#75E0A7` |
+| `skeleton` | `#F0F0F1` | `#2A2A2A` |
+| `skeletonHighlight` | `#FAFAFA` | `#333333` |
 
 Original artwork gradients (`theme/artwork.ts`) map eight palette keys to stable
 color pairs: `rose`, `lavender`, `plum`, `haze`, `dusk`, `ocean`, `sage`, and
@@ -181,7 +182,7 @@ overlay 40 · modal 50 · toast 60 · tooltip 70`.
 
 Semantic variants → materials: `subtle → thin`, `regular`/`standard` →
 `regular`, `clear → clear`, `prominent → thick`. Chrome materials:
-`navigation`, `player`, `overlay`.
+`navigation`, `player`, `overlay`, `lens`.
 
 | Material | Blur | Saturation | Body tint (L/D) | Rim band | Optics | Use |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -189,9 +190,10 @@ Semantic variants → materials: `subtle → thin`, `regular`/`standard` →
 | `regular` | 16px | 170 / 158% | 0.26 / 0.30 | 8px | panel | default panels |
 | `thick` | 20px | 175 / 162% | 0.34 / 0.38 | 10px | panel | prominent overlays |
 | `clear` | 26px | 175 / 165% | 0.17 / 0.22 | 9px | chrome | floating rails, light secondary chrome |
-| `navigation` | 40px | 180 / 170% | 0.34 / 0.42 | 12px | chrome | glass rail / tab bar (not desktop) |
-| `player` | 38px | 190 / 175% | 0.30 / 0.40 | 11px | chrome | floating mini player (not desktop) |
+| `navigation` | 18px | 185 / 180% | gray 0.14 | 12px | chrome | glass tab bar (not desktop) |
+| `player` | 16px | 185 / 180% | 0.10 / 0.16 | 11px | chrome | floating mini player (not desktop) |
 | `overlay` | 40px | 160 / 158% | 0.30 / 0.34 | 12px | chrome | sheets, modals |
+| `lens` | 9px | 195 / 185% | 0.16 | 8px | chrome | selected tab's localized optical lens |
 
 ### 7.1 Optics grades
 
@@ -201,7 +203,7 @@ colour:
 
 | Grade | Top | Sides | Bottom | Corner glint | Used by |
 | --- | --- | --- | --- | --- | --- |
-| `chrome` | 1.00 | 0.34 | 0.85 | 0.55 | navigation, player, overlay, clear |
+| `chrome` | 1.00 | 0.34 | 0.85 | 0.55 | navigation, player, overlay, clear, lens |
 | `panel` | 0.80 | 0.22 | 0.60 | 0.30 | regular, thick |
 | `chip` | 0.55 | — (0) | 0.35 | — (0) | thin |
 
@@ -219,11 +221,16 @@ its own unit: on iOS it is the fraction of a system material (`62` → 62%), whi
 but they are not the same number in the same unit, and they are not tuned to be
 pixel-identical.
 
-Chrome materials blur harder than content glass (30px vs 12–20px) so that text
-scrolling under the tab bar or the player stops being readable: at 26–28px
-letterforms were still legible through the bar. The edge is a separate sampling — `bevelWidth` at 5–6px on chrome (2–3px on
-content glass) with a 5–6px blur — so the rim stays crisper than the body and
-the eye reads a lens edge rather than a soft rectangle.
+Chrome keeps less blur than before (16–18px), because the reference material
+stays transparent: the page must remain readable through the bar and the player.
+`navigation`, `player` and `lens` resolve to the **same tokens in both themes**;
+only the page behind them changes. Chosen chrome foregrounds are fixed in
+`ui/chromeAppearance.ts` for the same reason.
+Legibility comes from saturation, a low neutral tint and a white rim, not from a
+frosted wash. The selected tab is a second, much clearer surface (`lens`: 7px
+body, 1.2px rim) so that one slot visibly bends and brightens the content behind
+it. The edge is a separate sampling — `bevelWidth` at 5px on chrome and lens
+(2–3px on content glass) — so the rim stays crisper than the body.
 
 Every material defines three groups of tokens:
 
@@ -233,19 +240,19 @@ Every material defines three groups of tokens:
 | Optics | `bevelWidth`, `refractionWidth`, `refractionBlurPx`, `refractionSaturation`, `refractionScale`, `rimLight`, `caustic` | The edge: thinner, clearer, more chromatic than the body and magnified by `refractionScale`, with light on the top bevel and at the bottom edge |
 | Depth | `shadowColor`, `shadowOpacity`, `shadowRadius`, `shadowOffsetY`, `contactShadowOpacity`, `border`, `borderWidth`, `highlight`, `highlightHeight` | Wide ambient shadow, tight contact shadow, hairline separation and the specular bloom |
 
-Chrome tints stay the strongest (navigation 0.20 light / 0.30 dark, player 0.20 /
-0.28) so labels survive busy artwork, but they are roughly a third of the fill of
-the pre-refinement material: legibility comes from blur, saturation and the
-optics rather than from a white wash. `settledTint` adds a further 0.07 (light) /
-0.10 (dark) behind chrome only, animated by opacity as content scrolls under it,
+Chrome tints stay low and are shared by both schemes (navigation neutral gray
+0.14, player 0.10, lens white 0.16): the material transmits the page instead of
+painting over it. `settledTint` adds only a trace behind chrome, animated by
+opacity as content scrolls under it,
 so the material can gain body without ever re-running a blur. The desktop sidebar,
 desktop fields and desktop player do not use these materials at all; they are
 solid surfaces.
 
 `GlassSurface` also accepts `tintColor` and `tintSecondary`, two restrained
 radial washes (0.16 / 0.05 light, 0.20 / 0.09 dark) sampled from content under
-functional glass, plus `tintOpacity` to hold chrome below the player's strength
-(the tab bar runs at 0.55). They never replace the neutral tint. Whole-surface
+functional glass, plus `tintOpacity`. The mini player runs at 0.75 so the cover
+can stain its edges; the tab bar does not sample artwork. They never replace the
+neutral tint. Whole-surface
 chrome (`navigation`, `player`) does not run the pointer light sweep — a strip of
 light crossing a bar reads as a gimmick. It answers contact with a low bloom from
 the same light source above the surface instead, and settles as the page scrolls. Under

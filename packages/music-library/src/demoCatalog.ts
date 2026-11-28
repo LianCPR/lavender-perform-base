@@ -33,6 +33,8 @@ export interface MusicCatalog {
     madeForYouMixIds: ID[];
     quickAccessPlaylistIds: ID[];
     newReleaseAlbumIds: ID[];
+    /** Editorially ordered popular tracks for the Home quick-play list. */
+    popularTrackIds: ID[];
   };
   browse: {
     featuredAlbumIds: ID[];
@@ -390,6 +392,16 @@ export const demoCatalog: MusicCatalog = {
     madeForYouMixIds: ['mx-lavender', 'mx-chill', 'mx-discovery', 'mx-focus'],
     quickAccessPlaylistIds: ['pl-late-evening', 'pl-soft-start', 'pl-deep-focus', 'pl-lavender-sessions'],
     newReleaseAlbumIds: ['al-midnight-bloom', 'al-glasshouse'],
+    popularTrackIds: [
+      'tr-midnight-bloom',
+      'tr-soft-focus',
+      'tr-glasshouse',
+      'tr-slow-motion',
+      'tr-lavender-hour',
+      'tr-afterglow',
+      'tr-paper-rooms',
+      'tr-blue-hour',
+    ],
   },
   browse: {
     featuredAlbumIds: ['al-midnight-bloom', 'al-glasshouse', 'al-porch-light'],

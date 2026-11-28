@@ -7,6 +7,7 @@ import { ProviderError } from './errors.ts';
 import type { MusicProvider } from './types.ts';
 import {
   buildLocalDuplicateIndex,
+  clearProviderSearchCache,
   dedupeBy,
   partitionOnlineDuplicates,
   searchProvider,
@@ -139,4 +140,42 @@ test('dedupeBy preserves order', () => {
     dedupeBy([{ id: 'b' }, { id: 'a' }, { id: 'b' }], (item) => item.id).map((item) => item.id),
     ['b', 'a'],
   );
+});
+
+test('repeated identical searches are served from the result cache', async () => {
+  clearProviderSearchCache();
+  let calls = 0;
+  const provider = fakeProvider({
+    searchTracks: async () => {
+      calls += 1;
+      return [track('p1', 'One')];
+    },
+  });
+
+  const first = await searchProvider(provider, { query: 'nova' });
+  const second = await searchProvider(provider, { query: '  NOVA  ' });
+  assert.equal(calls, 1, 'the provider is not called twice for the same query');
+  assert.equal(second.tracks.length, 1);
+  assert.notEqual(first.tracks, second.tracks, 'each caller gets its own arrays');
+
+  clearProviderSearchCache();
+  await searchProvider(provider, { query: 'nova' });
+  assert.equal(calls, 2, 'clearing the cache re-runs the provider');
+});
+
+test('a different query or page bypasses the cache', async () => {
+  clearProviderSearchCache();
+  let calls = 0;
+  const provider = fakeProvider({
+    searchTracks: async () => {
+      calls += 1;
+      return [];
+    },
+  });
+
+  await searchProvider(provider, { query: 'nova' });
+  await searchProvider(provider, { query: 'nova', offset: 12 });
+  await searchProvider(provider, { query: 'lune' });
+  assert.equal(calls, 3);
+  clearProviderSearchCache();
 });

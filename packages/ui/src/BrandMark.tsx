@@ -1,44 +1,47 @@
-import { useTheme } from '@lavender/design-system';
-import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Icon } from './Icon';
+import mark from './assets/lavender-mark.png';
 
 export interface BrandMarkProps {
   size?: number;
   style?: StyleProp<ViewStyle>;
 }
 
-/** The one place the brand gradient is allowed to carry a logo. */
+/**
+ * The Lavender mark: a glass waveform folded into an L.
+ *
+ * The artwork is a raster asset so the app icon, the browser favicon and the
+ * in-app mark stay the same drawing. It is cropped tight around the glyph and
+ * sits on its own near-black tile, so it reads at 24–40 px in the chrome and
+ * still holds up when the surface behind it is a lighter glass.
+ */
 export function BrandMark({ size = 28, style }: BrandMarkProps) {
-  const theme = useTheme();
-
   return (
-    <LinearGradient
-      colors={theme.colors.accentGradient}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
+    <View
       style={[
         styles.mark,
-        { width: size, height: size, borderRadius: size * 0.32 },
+        { width: size, height: size, borderRadius: size * 0.3 },
         style,
       ]}>
-      <View style={styles.inner}>
-        <Icon name="musical-notes" size={size * 0.54} color="#FFFFFF" />
-      </View>
-    </LinearGradient>
+      <Image
+        source={mark}
+        style={styles.image}
+        resizeMode="cover"
+        accessibilityIgnoresInvertColors
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   mark: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.35)',
+    overflow: 'hidden',
+    backgroundColor: '#08070C',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
   },
-  inner: {
-    alignItems: 'center',
-    justifyContent: 'center',
+  image: {
+    width: '100%',
+    height: '100%',
   },
 });

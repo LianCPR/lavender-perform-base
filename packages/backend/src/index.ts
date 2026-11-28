@@ -4,7 +4,13 @@ export { getAuthRedirectUrl, getBackendConfig, isBackendConfigured } from './env
 
 // Authentication
 export { AuthProvider, useAuth } from './auth/AuthProvider';
-export type { AuthContextValue, AuthUser, SignUpResult } from './auth/AuthProvider';
+export type {
+  AuthContextValue,
+  AuthProfilePatch,
+  AuthUser,
+  ProfileVisibility,
+  SignUpResult,
+} from './auth/AuthProvider';
 export { setAuthStorage } from './auth/storage';
 export type { AuthStorageAdapter } from './auth/storage';
 export {

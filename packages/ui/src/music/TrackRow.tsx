@@ -205,13 +205,13 @@ function PlayingBars() {
             toValue: 1,
             duration: 380 + index * 80,
             easing: Easing.inOut(Easing.ease),
-            useNativeDriver: false,
+            useNativeDriver: true,
           }),
           Animated.timing(value, {
             toValue: 0.32,
             duration: 380 + index * 80,
             easing: Easing.inOut(Easing.ease),
-            useNativeDriver: false,
+            useNativeDriver: true,
           }),
         ]),
       ),
@@ -230,9 +230,18 @@ function PlayingBars() {
             width: 2,
             borderRadius: 1,
             backgroundColor: theme.colors.accent,
-            height: reducedMotion
-              ? [6, 14, 9][index]
-              : value.interpolate({ inputRange: [0, 1], outputRange: [4, 14] }),
+            // Paint the bars with scaleY instead of height: the previous version
+            // re-laid-out the row on every animation frame for as long as a
+            // track played (~60 layouts/s measured).
+            height: reducedMotion ? [6, 14, 9][index] : 14,
+            transformOrigin: 'bottom center',
+            transform: [
+              {
+                scaleY: reducedMotion
+                  ? 1
+                  : value.interpolate({ inputRange: [0, 1], outputRange: [0.29, 1] }),
+              },
+            ],
           }}
         />
       ))}

@@ -1,5 +1,10 @@
 # Phase 11.6 — clean canvas, neon chrome
 
+> Superseded: the Home phase changed the dark canvas from `#000000` to the
+> neutral `#212121`, and the reference-correction phase removed the neon bar in
+> favour of clear optical glass with a localized lens (see `docs/qa/home/README.md`
+> and `docs/qa/liquid-glass/README.md`).
+
 Two changes, both deliberate departures from the earlier neutral direction:
 
 1. **The canvas is plain.** `background` is `#FFFFFF` light and `#000000` dark,

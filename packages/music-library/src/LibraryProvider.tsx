@@ -27,6 +27,7 @@ import {
   MAX_RECENT_TRACKS,
   readStoredLibrary,
   writeStoredLibrary,
+  type AudioQualityPreference,
   type ImportedTrackRecord,
   type LibraryPreferences,
   type LibrarySort,
@@ -64,7 +65,7 @@ export interface SyncedLibraryPatch {
   favoriteTrackIds?: ID[];
   recentTrackIds?: ID[];
   playlists?: Playlist[];
-  preferences?: LibraryPreferences;
+  preferences?: Partial<LibraryPreferences>;
   /** Metadata-only imported tracks that live in the cloud, not on this device. */
   cloudTracks?: Track[];
   /** Additive listening history pulled from the cloud. */
@@ -131,6 +132,8 @@ export interface LibraryContextValue {
   preferences: LibraryPreferences;
   setSort: (sort: LibrarySort) => void;
   setView: (view: LibraryView) => void;
+  setQualityPreference: (preference: AudioQualityPreference) => void;
+  setShowQualityDetails: (show: boolean) => void;
 
   /** Provider metadata seen on this device; keeps online queues resolvable. */
   cacheOnlineTracks: (tracks: Track[]) => void;
@@ -390,7 +393,12 @@ export function LibraryProvider({ children, catalog = demoCatalog }: LibraryProv
               palette,
               imported: true,
               artworkUri: metadata.artworkDataUrl,
-              audio: { uri: stored.uri, mimeType: metadata.mimeType, format },
+              audio: {
+                uri: stored.uri,
+                mimeType: metadata.mimeType,
+                format,
+                quality: metadata.quality,
+              },
             },
           });
         } catch (error) {
@@ -514,6 +522,22 @@ export function LibraryProvider({ children, catalog = demoCatalog }: LibraryProv
     );
   }, []);
 
+  const setQualityPreference = useCallback((qualityPreference: AudioQualityPreference) => {
+    setState((prev) =>
+      prev.preferences.qualityPreference === qualityPreference
+        ? prev
+        : { ...prev, preferences: { ...prev.preferences, qualityPreference } },
+    );
+  }, []);
+
+  const setShowQualityDetails = useCallback((showQualityDetails: boolean) => {
+    setState((prev) =>
+      prev.preferences.showQualityDetails === showQualityDetails
+        ? prev
+        : { ...prev, preferences: { ...prev.preferences, showQualityDetails } },
+    );
+  }, []);
+
   const cacheOnlineTracks = useCallback((tracks: Track[]) => {
     const incoming = tracks.filter((track) => track.provider && track.providerTrackId);
     if (incoming.length === 0) return;
@@ -579,7 +603,10 @@ export function LibraryProvider({ children, catalog = demoCatalog }: LibraryProv
       favoriteTrackIds: patch.favoriteTrackIds ?? prev.favoriteTrackIds,
       recentTrackIds: patch.recentTrackIds ?? prev.recentTrackIds,
       playlists: patch.playlists ?? prev.playlists,
-      preferences: patch.preferences ?? prev.preferences,
+      // Cloud sync owns sort/view; quality preferences stay device-local.
+      preferences: patch.preferences
+        ? { ...prev.preferences, ...patch.preferences }
+        : prev.preferences,
       cloudTracks: patch.cloudTracks ?? prev.cloudTracks,
       // The sync engine already merged local + remote history, including
       // tombstones and the clear cutoff; replacing is what lets an empty
@@ -680,7 +707,11 @@ export function LibraryProvider({ children, catalog = demoCatalog }: LibraryProv
       addTracksToPlaylist,
       removeTrackFromPlaylist,
       recentTrackIds: state.recentTrackIds,
-      recentTracks: selectors.tracksForIds(mergedCatalog, state.recentTrackIds),
+      // Recents can reference online metadata that is cached but not saved, so
+      // they resolve through the same fallback as every other id lookup.
+      recentTracks: state.recentTrackIds
+        .map((id) => resolveTrack(id))
+        .filter((track): track is Track => Boolean(track)),
       recordPlayed,
       listeningHistory: state.listeningHistory,
       recordListen,
@@ -699,6 +730,8 @@ export function LibraryProvider({ children, catalog = demoCatalog }: LibraryProv
       preferences: state.preferences,
       setSort,
       setView,
+      setQualityPreference,
+      setShowQualityDetails,
       cacheOnlineTracks,
       savedOnlineTracks,
       isSavedOnlineTrack: (id) => state.savedOnlineTrackIds.includes(id),
@@ -773,6 +806,8 @@ export function LibraryProvider({ children, catalog = demoCatalog }: LibraryProv
       renamePlaylist,
       setSort,
       setView,
+      setQualityPreference,
+      setShowQualityDetails,
       toggleFavorite,
     ],
   );

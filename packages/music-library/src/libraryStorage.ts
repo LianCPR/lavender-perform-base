@@ -36,12 +36,21 @@ export const MAX_RECENT_SEARCHES = 6;
 
 export type LibrarySort = 'recent' | 'title' | 'artist';
 export type LibraryView = 'grid' | 'list';
+/**
+ * Preferred stream quality. Providers decide what they can serve; the app
+ * records the intent and never labels a stream as something it is not.
+ */
+export type AudioQualityPreference = 'auto' | 'high' | 'data-saver';
 
 export interface LibraryPreferences {
   /** Ordering for library collections. */
   sort: LibrarySort;
   /** Grid or list presentation for albums, artists and playlists. */
   view: LibraryView;
+  /** Preferred stream quality when a provider offers a choice. */
+  qualityPreference: AudioQualityPreference;
+  /** Show codec/bitrate details in Now Playing and track rows. */
+  showQualityDetails: boolean;
 }
 
 export interface LibraryState {
@@ -86,7 +95,12 @@ export const initialLibraryState: LibraryState = {
   cloudTracks: [],
   recentTrackIds: [],
   recentSearches: [],
-  preferences: { sort: 'recent', view: 'grid' },
+  preferences: {
+    sort: 'recent',
+    view: 'grid',
+    qualityPreference: 'auto',
+    showQualityDetails: true,
+  },
   onlineTracks: [],
   savedOnlineTrackIds: [],
   savedOnlineAlbums: [],
@@ -118,6 +132,10 @@ function isSort(value: unknown): value is LibrarySort {
 
 function isView(value: unknown): value is LibraryView {
   return value === 'grid' || value === 'list';
+}
+
+function isQualityPreference(value: unknown): value is AudioQualityPreference {
+  return value === 'auto' || value === 'high' || value === 'data-saver';
 }
 
 function sanitizePlaylist(value: unknown): Playlist | null {
@@ -157,7 +175,12 @@ function sanitizeImportedTrack(value: unknown): ImportedTrackRecord | null {
       imported: true,
       artworkUri: typeof track.artworkUri === 'string' ? track.artworkUri : undefined,
       audio: audio && typeof audio.uri === 'string'
-        ? { uri: audio.uri, mimeType: audio.mimeType, format: audio.format }
+        ? {
+            uri: audio.uri,
+            mimeType: audio.mimeType,
+            format: audio.format,
+            quality: audio.quality,
+          }
         : undefined,
     },
     storageKey: candidate.storageKey,
@@ -364,6 +387,10 @@ function sanitize(value: unknown): LibraryState | null {
     preferences: {
       sort: isSort(candidate.preferences?.sort) ? candidate.preferences.sort : 'recent',
       view: isView(candidate.preferences?.view) ? candidate.preferences.view : 'grid',
+      qualityPreference: isQualityPreference(candidate.preferences?.qualityPreference)
+        ? candidate.preferences.qualityPreference
+        : 'auto',
+      showQualityDetails: candidate.preferences?.showQualityDetails !== false,
     },
     onlineTracks: Array.isArray(candidate.onlineTracks)
       ? candidate.onlineTracks

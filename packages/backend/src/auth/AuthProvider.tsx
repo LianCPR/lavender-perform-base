@@ -2,13 +2,30 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { getSupabaseClient } from '../client';
+import type { Database } from '../database.types';
 import { getAuthRedirectUrl, isBackendConfigured } from '../env';
 import { describeAuthError, normalizeEmail, validateEmail, validatePassword } from './validation';
+
+export type ProfileVisibility = 'private' | 'followers' | 'public';
 
 export interface AuthUser {
   id: string;
   email: string;
   displayName: string | null;
+  username: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
+  /** ISO date from the profile row, or the auth account creation date. */
+  joinedAt: string | null;
+  visibility: ProfileVisibility;
+}
+
+export interface AuthProfilePatch {
+  displayName?: string | null;
+  username?: string | null;
+  bio?: string | null;
+  avatarUrl?: string | null;
+  visibility?: ProfileVisibility;
 }
 
 export interface SignUpResult {
@@ -31,18 +48,66 @@ export interface AuthContextValue {
   signOut: () => Promise<void>;
   requestPasswordReset: (email: string) => Promise<boolean>;
   updatePassword: (password: string) => Promise<boolean>;
+  /** Kept for older callers; delegates to `updateProfile`. */
   updateDisplayName: (displayName: string) => Promise<boolean>;
+  updateProfile: (patch: AuthProfilePatch) => Promise<boolean>;
   dismissRecovery: () => void;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
 
-function toUser(session: Session | null, displayName: string | null): AuthUser | null {
+interface ProfileFields {
+  displayName: string | null;
+  username: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
+  joinedAt: string | null;
+  visibility: ProfileVisibility;
+}
+
+const EMPTY_PROFILE: ProfileFields = {
+  displayName: null,
+  username: null,
+  bio: null,
+  avatarUrl: null,
+  joinedAt: null,
+  visibility: 'private',
+};
+
+function visibilityFrom(value: unknown): ProfileVisibility {
+  return value === 'public' || value === 'followers' ? value : 'private';
+}
+
+function profileFromRow(value: unknown): ProfileFields {
+  const row = (value ?? {}) as {
+    display_name?: string | null;
+    username?: string | null;
+    bio?: string | null;
+    avatar_url?: string | null;
+    created_at?: string | null;
+    visibility?: string | null;
+  };
+  return {
+    displayName: row.display_name ?? null,
+    username: row.username ?? null,
+    bio: row.bio ?? null,
+    avatarUrl: row.avatar_url ?? null,
+    joinedAt: row.created_at ?? null,
+    visibility: visibilityFrom(row.visibility),
+  };
+}
+
+function toUser(session: Session | null, profile: ProfileFields): AuthUser | null {
   if (!session?.user) return null;
   return {
     id: session.user.id,
     email: session.user.email ?? '',
-    displayName,
+    displayName: profile.displayName,
+    username: profile.username,
+    bio: profile.bio,
+    avatarUrl: profile.avatarUrl,
+    joinedAt: profile.joinedAt ?? session.user.created_at ?? null,
+    visibility: profile.visibility,
   };
 }
 
@@ -50,7 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const supabase = useMemo(() => getSupabaseClient(), []);
   const configured = isBackendConfigured();
   const [session, setSession] = useState<Session | null>(null);
-  const [displayName, setDisplayName] = useState<string | null>(null);
+  const [profile, setProfile] = useState<ProfileFields>(EMPTY_PROFILE);
   const [initializing, setInitializing] = useState(Boolean(supabase));
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === 'PASSWORD_RECOVERY') setRecoveryMode(true);
       if (event === 'SIGNED_OUT') {
         setRecoveryMode(false);
-        setDisplayName(null);
+        setProfile(EMPTY_PROFILE);
       }
       setSession(nextSession);
     });
@@ -90,20 +155,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const userId = session?.user.id ?? null;
 
-  // Display names live in `profiles`; the session only carries auth data.
+  // Profile fields live in `profiles`; the session only carries auth data.
+  // `select('*')` keeps older projects working before the profile migration is
+  // applied: missing columns simply arrive as undefined.
   useEffect(() => {
     if (!supabase || !userId) {
-      setDisplayName(null);
+      setProfile(EMPTY_PROFILE);
       return;
     }
     let active = true;
     void supabase
       .from('profiles')
-      .select('display_name')
+      .select('*')
       .eq('id', userId)
       .maybeSingle()
       .then(({ data }) => {
-        if (active) setDisplayName(data?.display_name ?? null);
+        if (active) setProfile(profileFromRow(data));
       });
     return () => {
       active = false;
@@ -219,30 +286,82 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [supabase],
   );
 
-  const updateDisplayName = useCallback<AuthContextValue['updateDisplayName']>(
-    async (name) => {
+  const updateProfile = useCallback<AuthContextValue['updateProfile']>(
+    async (patch) => {
       if (!supabase || !userId) return false;
-      const trimmed = name.trim();
+      const update: Database['public']['Tables']['profiles']['Update'] = {};
+
+      if ('displayName' in patch) {
+        const value = patch.displayName?.trim() ?? '';
+        if (value.length > 80) {
+          setError('Display name must be 80 characters or fewer.');
+          return false;
+        }
+        update.display_name = value || null;
+      }
+
+      if ('username' in patch) {
+        const value = (patch.username ?? '').trim().replace(/^@/, '').toLowerCase();
+        if (value && !/^[a-z0-9_.]{3,30}$/.test(value)) {
+          setError('Username must be 3–30 characters using letters, numbers, dots or underscores.');
+          return false;
+        }
+        update.username = value || null;
+      }
+
+      if ('bio' in patch) {
+        const value = patch.bio?.trim() ?? '';
+        if (value.length > 280) {
+          setError('Bio must be 280 characters or fewer.');
+          return false;
+        }
+        update.bio = value || null;
+      }
+
+      if ('avatarUrl' in patch) {
+        const value = patch.avatarUrl?.trim() ?? '';
+        if (value && !/^https?:\/\//i.test(value)) {
+          setError('Avatar URL must start with http:// or https://.');
+          return false;
+        }
+        update.avatar_url = value || null;
+      }
+
+      if ('visibility' in patch) {
+        update.visibility = patch.visibility ?? 'private';
+      }
+
+      if (Object.keys(update).length === 0) return true;
       setError(null);
-      const { error: updateError } = await supabase
+      const { data, error: updateError } = await supabase
         .from('profiles')
-        .update({ display_name: trimmed || null })
-        .eq('id', userId);
+        .update(update)
+        .eq('id', userId)
+        .select('*')
+        .maybeSingle();
       if (updateError) {
-        setError(describeAuthError(updateError.message));
+        const message = /duplicate|unique/i.test(updateError.message)
+          ? 'That username is already taken.'
+          : describeAuthError(updateError.message);
+        setError(message);
         return false;
       }
-      setDisplayName(trimmed || null);
+      setProfile((previous) => ({ ...previous, ...profileFromRow(data) }));
       return true;
     },
     [supabase, userId],
+  );
+
+  const updateDisplayName = useCallback<AuthContextValue['updateDisplayName']>(
+    async (name) => updateProfile({ displayName: name }),
+    [updateProfile],
   );
 
   const value = useMemo<AuthContextValue>(
     () => ({
       configured,
       initializing,
-      user: toUser(session, displayName),
+      user: toUser(session, profile),
       recoveryMode,
       error,
       clearError,
@@ -252,13 +371,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       requestPasswordReset,
       updatePassword,
       updateDisplayName,
+      updateProfile,
       dismissRecovery,
     }),
     [
       configured,
       initializing,
       session,
-      displayName,
+      profile,
       recoveryMode,
       error,
       clearError,
@@ -268,6 +388,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       requestPasswordReset,
       updatePassword,
       updateDisplayName,
+      updateProfile,
       dismissRecovery,
     ],
   );

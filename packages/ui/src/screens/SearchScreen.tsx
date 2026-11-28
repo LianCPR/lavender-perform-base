@@ -1,14 +1,23 @@
 import { useTheme } from '@lavender/design-system';
 import { searchCatalog, useLibrary } from '@lavender/music-library';
 import { usePlayer } from '@lavender/music-player';
-import { getActiveProvider } from '@lavender/music-providers';
+import {
+  getProviderStatus,
+  isOnlineMusicEnabled,
+  isProviderReady,
+  listProviders,
+} from '@lavender/music-providers';
 import { pluralize, type Album, type ID, type Track } from '@lavender/shared';
+import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { Chip } from '../Chip';
 import { EmptyState } from '../feedback/EmptyState';
-import { OnlineSearchPanel } from '../online/OnlineSearchPanel';
+import {
+  OnlineSearchPanel,
+  type OnlineContentFilter,
+} from '../online/OnlineSearchPanel';
 import { PlaylistDetail } from '../music/PlaylistDetail';
 import { TrackCollectionSheet } from '../music/TrackCollectionSheet';
 import { TrackRow } from '../music/TrackRow';
@@ -21,13 +30,26 @@ import { Text } from '../Text';
 
 type SearchDetailTarget = { kind: 'album' | 'artist'; id: ID };
 
-/** Search: live, case-insensitive filtering of the local catalog. */
+const CONTENT_FILTERS: { value: OnlineContentFilter; label: string; icon: 'apps-outline' | 'musical-notes-outline' | 'disc-outline' | 'person-outline' | 'list-outline' }[] = [
+  { value: 'all', label: 'All', icon: 'apps-outline' },
+  { value: 'tracks', label: 'Songs', icon: 'musical-notes-outline' },
+  { value: 'albums', label: 'Albums', icon: 'disc-outline' },
+  { value: 'artists', label: 'Artists', icon: 'person-outline' },
+  { value: 'playlists', label: 'Playlists', icon: 'list-outline' },
+];
+
+/** Search: live local filtering plus every ready online source. */
 export function SearchScreen() {
   const theme = useTheme();
+  const router = useRouter();
   const library = useLibrary();
   const player = usePlayer();
-  const provider = useMemo(() => getActiveProvider(), []);
+  const providers = useMemo(() => listProviders(), []);
+  const readyProviders = useMemo(() => providers.filter(isProviderReady), [providers]);
+  const onlineEnabled = isOnlineMusicEnabled();
+  const blockedProviders = providers.filter((provider) => !isProviderReady(provider));
   const [scope, setScope] = useState<'all' | 'local' | 'online'>('all');
+  const [contentFilter, setContentFilter] = useState<OnlineContentFilter>('all');
   const [query, setQuery] = useState('');
   const [target, setTarget] = useState<SearchDetailTarget | null>(null);
   const [playlistId, setPlaylistId] = useState<ID | null>(null);
@@ -39,6 +61,16 @@ export function SearchScreen() {
 
   const trimmed = query.trim();
   const hasQuery = trimmed.length > 0;
+  const localVisible =
+    contentFilter === 'all'
+      ? results.total
+      : contentFilter === 'tracks'
+        ? results.tracks.length
+        : contentFilter === 'albums'
+          ? results.albums.length
+          : contentFilter === 'artists'
+            ? results.artists.length
+            : results.playlists.length;
 
   const playTrack = (track: Track) => {
     library.recordSearch(trimmed);
@@ -84,9 +116,9 @@ export function SearchScreen() {
     <Screen
       title="Search"
       subtitle={
-        provider
-          ? `Search your library, or the ${provider.name} open catalog when you are online.`
-          : 'Find songs, albums, artists, playlists and genres in your catalog.'
+        readyProviders.length > 0
+          ? `Your library, ${readyProviders.map((item) => item.name).join(' and ')}.`
+          : 'Songs, albums, artists and playlists in your library.'
       }>
       <SearchBar
         value={query}
@@ -94,10 +126,10 @@ export function SearchScreen() {
         onSubmit={() => library.recordSearch(trimmed)}
       />
 
-      {provider ? (
+      <View style={{ gap: theme.spacing.sm }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
           <Chip
-            label="All"
+            label="All sources"
             icon="apps-outline"
             selected={scope === 'all'}
             onPress={() => setScope('all')}
@@ -109,18 +141,46 @@ export function SearchScreen() {
             onPress={() => setScope('local')}
           />
           <Chip
-            label={`Online · ${provider.name}`}
+            label={
+              onlineEnabled
+                ? readyProviders.length > 0
+                  ? `Online · ${readyProviders.length} source${readyProviders.length === 1 ? '' : 's'}`
+                  : 'Online · unavailable'
+                : 'Online · off'
+            }
             icon="globe-outline"
             selected={scope === 'online'}
             onPress={() => setScope('online')}
           />
         </View>
+      </View>
+
+      {hasQuery ? (
+        <View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: theme.spacing.sm }}>
+            {CONTENT_FILTERS.map((filter) => (
+              <Chip
+                key={filter.value}
+                label={filter.label}
+                icon={filter.icon}
+                selected={contentFilter === filter.value}
+                onPress={() => setContentFilter(filter.value)}
+              />
+            ))}
+          </ScrollView>
+        </View>
       ) : null}
 
       {!hasQuery && scope === 'online' ? (
         <Text variant="callout" tone="secondary">
-          Type at least two characters to search {provider?.name ?? 'the online catalog'}.
-          Online playback uses streams authorized by the provider.
+          Type at least two characters to search{' '}
+          {readyProviders.length > 0
+            ? readyProviders.map((item) => item.name).join(', ')
+            : 'the online catalogs'}
+          . Online playback uses streams authorized by the provider.
         </Text>
       ) : null}
 
@@ -192,24 +252,24 @@ export function SearchScreen() {
       ) : null}
 
       {hasQuery && scope !== 'online' ? (
-        results.total === 0 ? (
+        localVisible === 0 ? (
           scope === 'local' ? (
             <EmptyState
               icon="search-outline"
-              title={`No matches for “${trimmed}”`}
-              description="Try a different spelling, an artist name, or one of the genres above."
+              title={`No ${contentFilter === 'all' ? 'matches' : contentFilter} for “${trimmed}”`}
+              description="Try a different spelling, another content filter, an artist name, or one of the genres above."
               actionLabel="Clear search"
               onAction={clearSearch}
             />
           ) : (
             <Text variant="callout" tone="secondary">
-              Nothing in your library matches “{trimmed}”. Online results appear below when a
-              provider is connected.
+              Nothing in your library matches “{trimmed}” in this view. Online results appear
+              below when a source is ready.
             </Text>
           )
         ) : (
         <>
-          {results.tracks.length > 0 ? (
+          {results.tracks.length > 0 && (contentFilter === 'all' || contentFilter === 'tracks') ? (
             <View style={{ gap: theme.spacing.md }}>
               <SectionHeader
                 title="Songs"
@@ -233,7 +293,7 @@ export function SearchScreen() {
             </View>
           ) : null}
 
-          {results.albums.length > 0 ? (
+          {results.albums.length > 0 && (contentFilter === 'all' || contentFilter === 'albums') ? (
             <View style={{ gap: theme.spacing.md }}>
               <SectionHeader title="Albums" subtitle={pluralize(results.albums.length, 'album')} />
               <Surface bordered padding="sm">
@@ -261,7 +321,7 @@ export function SearchScreen() {
             </View>
           ) : null}
 
-          {results.artists.length > 0 ? (
+          {results.artists.length > 0 && (contentFilter === 'all' || contentFilter === 'artists') ? (
             <View style={{ gap: theme.spacing.md }}>
               <SectionHeader title="Artists" subtitle={pluralize(results.artists.length, 'artist')} />
               <Surface bordered padding="sm">
@@ -296,7 +356,7 @@ export function SearchScreen() {
             </View>
           ) : null}
 
-          {results.playlists.length > 0 ? (
+          {results.playlists.length > 0 && (contentFilter === 'all' || contentFilter === 'playlists') ? (
             <View style={{ gap: theme.spacing.md }}>
               <SectionHeader
                 title="Playlists"
@@ -326,7 +386,7 @@ export function SearchScreen() {
             </View>
           ) : null}
 
-          {results.genres.length > 0 ? (
+          {results.genres.length > 0 && contentFilter === 'all' ? (
             <View style={{ gap: theme.spacing.md }}>
               <SectionHeader title="Genres" subtitle={pluralize(results.genres.length, 'genre')} />
               <ScrollView
@@ -349,14 +409,41 @@ export function SearchScreen() {
       ) : null}
 
       {hasQuery && scope !== 'local' ? (
-        provider ? (
-          <OnlineSearchPanel query={trimmed} provider={provider} />
-        ) : (
+        !onlineEnabled ? (
           <EmptyState
             icon="globe-outline"
             title="Online music is off"
-            description="This build does not have an online provider enabled. Your local library still works."
+            description="This build has online music disabled. Your local library still works."
           />
+        ) : readyProviders.length === 0 ? (
+          <View style={{ gap: theme.spacing.md }}>
+            <EmptyState
+              icon="lock-closed-outline"
+              title="No online source is ready"
+              description="Every catalog below still needs credentials, a licensing agreement, or has no public API. Nothing is faked."
+              actionLabel="Open source settings"
+              onAction={() => router.navigate('/settings')}
+            />
+            {blockedProviders.map((blocked) => (
+              <Surface key={blocked.id} bordered padding="md" style={{ gap: 2 }}>
+                <Text variant="secondary">{blocked.name}</Text>
+                <Text variant="caption" tone="tertiary">
+                  {getProviderStatus(blocked).reason}
+                </Text>
+              </Surface>
+            ))}
+          </View>
+        ) : (
+          <View style={{ gap: theme.spacing.xxxl }}>
+            {readyProviders.map((readyProvider) => (
+              <OnlineSearchPanel
+                key={readyProvider.id}
+                query={trimmed}
+                provider={readyProvider}
+                filter={contentFilter}
+              />
+            ))}
+          </View>
         )
       ) : null}
 

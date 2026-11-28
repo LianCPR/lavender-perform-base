@@ -1,15 +1,26 @@
-import { brand, neutral } from '../tokens/palette';
-
 /**
  * Semantic colors. Components reference these names, never raw hex values.
  *
- * The foundation is grayscale; brand colors appear only on accents, selection,
- * playback progress and small highlights.
+ * Lavender Music is dark-only by product decision: the entire interface is
+ * built from true black, near-black planes and white type. There is no light
+ * theme and no white canvas anywhere in the app. `lightColors` is intentionally
+ * an alias of the same palette so a stale persisted preference can never paint
+ * a white interface.
+ *
+ * Colour hierarchy:
+ * - `background`      #000000 — the canvas.
+ * - `backgroundElevated` #050505 — sidebar and docked chrome.
+ * - `surface`         #0A0A0A — content cards.
+ * - `surfaceMuted`    #111111 — chips, insets, fields.
+ * - `surfaceStrong`   #171717 — selected rows, thumbnails.
+ *
+ * Lavender appears only on accents, progress and selection. Everything else is
+ * grayscale.
  */
 export interface ThemeColors {
   /** Page background. */
   background: string;
-  /** Slightly raised background (sheets, headers). */
+  /** Slightly raised background (sidebar, docked player). */
   backgroundElevated: string;
   /** Card/surface fill for non-glass elements. */
   surface: string;
@@ -28,11 +39,13 @@ export interface ThemeColors {
   borderStrong: string;
   divider: string;
 
-  /** Primary accent (dusty rose / muted lavender). */
+  /** Primary accent (soft lavender). */
   accent: string;
   /** Accessible accent for text and small foreground details. */
   accentText: string;
-  /** Secondary accent (lavender pink). */
+  /** Vivid accent reserved for the selected tab's glyphs. */
+  accentVivid: string;
+  /** Secondary accent. */
   accentSoft: string;
   /** High-contrast accent used for filled primary controls. */
   accentStrong: string;
@@ -56,20 +69,6 @@ export interface ThemeColors {
   navActiveText: string;
   navIdleText: string;
 
-  /**
-   * Neon chrome. One saturated family used only by the tab bar: the ring, the
-   * glow, the selected label and the selection rule.
-   */
-  neon: string;
-  /** The same hue at glow strength, for the shadow around the bar. */
-  neonGlow: string;
-  /** Body fill of the neon bar. Dark enough that light text holds on it. */
-  neonBody: string;
-  /** Idle icon/label on the neon bar. */
-  neonText: string;
-  /** Selected icon/label on the neon bar. */
-  neonActive: string;
-
   // Interaction states
   /** Neutral hover wash for rows and cards. */
   hover: string;
@@ -88,112 +87,55 @@ export interface ThemeColors {
   skeletonHighlight: string;
 }
 
-export const lightColors: ThemeColors = {
-  background: '#FFFFFF',
-  backgroundElevated: neutral[0],
-  surface: neutral[0],
-  surfaceMuted: '#F2F1F4',
-  surfaceStrong: '#EBE9EF',
-
-  text: '#252329',
-  textSecondary: '#85818B',
-  textTertiary: '#85818B',
-  textInverse: neutral[0],
-
-  border: 'rgba(37, 35, 41, 0.075)',
-  borderStrong: 'rgba(37, 35, 41, 0.13)',
-  divider: 'rgba(37, 35, 41, 0.065)',
-
-  accent: brand.dustyRose,
-  accentText: '#765B78',
-  accentSoft: brand.lavenderPink,
-  accentStrong: brand.paleLavender,
-  onAccent: '#302634',
-  accentSubtle: 'rgba(220, 205, 238, 0.42)',
-  accentGradient: [brand.dustyRose, brand.lavenderPink],
-
-  favorite: brand.dustyRose,
-  progressTrack: 'rgba(37, 35, 41, 0.12)',
-  progressFill: [brand.dustyRose, brand.lavenderPink],
-
-  overlay: 'rgba(250, 250, 250, 0.76)',
-  scrim: 'rgba(20, 18, 26, 0.42)',
-  inputBackground: 'rgba(255, 255, 255, 0.62)',
-  shadow: '#514653',
-
-  navActiveBackground: 'rgba(154, 87, 180, 0.24)',
-  navActiveText: '#6A2D78',
-  navIdleText: '#635E6A',
-
-  neon: '#C24BFF',
-  neonGlow: 'rgba(194, 75, 255, 0.55)',
-  neonBody: 'rgba(26, 5, 40, 0.80)',
-  neonText: '#F3E4FF',
-  neonActive: '#E6A1FF',
-
-  hover: 'rgba(167, 129, 154, 0.075)',
-  pressed: 'rgba(167, 129, 154, 0.13)',
-  focusRing: brand.dustyRose,
-
-  danger: '#A84252',
-  dangerSubtle: 'rgba(168, 66, 82, 0.12)',
-  success: '#41705A',
-
-  skeleton: '#EAE8ED',
-  skeletonHighlight: '#F7F5F8',
-};
-
 export const darkColors: ThemeColors = {
   background: '#000000',
-  backgroundElevated: '#303036',
-  surface: '#242428',
-  surfaceMuted: '#2A2A30',
-  surfaceStrong: '#303036',
+  backgroundElevated: '#050505',
+  surface: '#0A0A0A',
+  surfaceMuted: '#111111',
+  surfaceStrong: '#171717',
 
-  text: '#F5F5F7',
-  textSecondary: '#A1A1AA',
-  textTertiary: '#85858D',
-  textInverse: '#17171A',
+  text: '#FFFFFF',
+  textSecondary: '#A6A6AE',
+  textTertiary: '#71717A',
+  textInverse: '#050505',
 
-  border: 'rgba(255, 255, 255, 0.10)',
-  borderStrong: 'rgba(255, 255, 255, 0.20)',
-  divider: 'rgba(255, 255, 255, 0.07)',
+  border: 'rgba(255, 255, 255, 0.08)',
+  borderStrong: 'rgba(255, 255, 255, 0.16)',
+  divider: 'rgba(255, 255, 255, 0.06)',
 
-  accent: brand.mutedLavender,
-  accentText: brand.lavenderPink,
-  accentSoft: brand.lavenderPink,
-  accentStrong: brand.mutedLavender,
-  onAccent: '#252329',
-  accentSubtle: 'rgba(234, 190, 223, 0.16)',
-  accentGradient: [brand.dustyRose, brand.mutedLavender],
+  accent: '#B9A6FF',
+  accentText: '#C9BAFF',
+  accentVivid: '#C9BAFF',
+  accentSoft: '#D8CCFF',
+  accentStrong: '#9B7DFF',
+  onAccent: '#0A0518',
+  accentSubtle: 'rgba(185, 166, 255, 0.12)',
+  accentGradient: ['#8B6FE8', '#C9BAFF'],
 
-  favorite: brand.lavenderPink,
-  progressTrack: 'rgba(255, 255, 255, 0.14)',
-  progressFill: [brand.dustyRose, brand.lavenderPink],
+  favorite: '#C9BAFF',
+  progressTrack: 'rgba(255, 255, 255, 0.12)',
+  progressFill: ['#9B7DFF', '#C9BAFF'],
 
-  overlay: 'rgba(23, 23, 26, 0.72)',
-  scrim: 'rgba(6, 5, 9, 0.58)',
-  inputBackground: 'rgba(255, 255, 255, 0.06)',
+  overlay: 'rgba(10, 10, 10, 0.72)',
+  scrim: 'rgba(0, 0, 0, 0.72)',
+  inputBackground: 'rgba(255, 255, 255, 0.05)',
   shadow: '#000000',
 
-  navActiveBackground: 'rgba(230, 150, 225, 0.24)',
-  navActiveText: '#F4B8EE',
-  navIdleText: '#C2BCCB',
+  navActiveBackground: 'rgba(185, 166, 255, 0.12)',
+  navActiveText: '#D8CCFF',
+  navIdleText: '#8E8E96',
 
-  neon: '#D96BFF',
-  neonGlow: 'rgba(217, 107, 255, 0.62)',
-  neonBody: 'rgba(10, 1, 16, 0.78)',
-  neonText: '#EADDFF',
-  neonActive: '#F4BAFF',
+  hover: 'rgba(255, 255, 255, 0.055)',
+  pressed: 'rgba(255, 255, 255, 0.09)',
+  focusRing: '#B9A6FF',
 
-  hover: 'rgba(255, 255, 255, 0.06)',
-  pressed: 'rgba(255, 255, 255, 0.1)',
-  focusRing: brand.lavenderPink,
+  danger: '#FF8A80',
+  dangerSubtle: 'rgba(255, 138, 128, 0.14)',
+  success: '#7EE2B8',
 
-  danger: '#E79AA6',
-  dangerSubtle: 'rgba(231, 154, 166, 0.16)',
-  success: '#8FBFA6',
-
-  skeleton: '#2A2A30',
-  skeletonHighlight: '#35353B',
+  skeleton: '#111111',
+  skeletonHighlight: '#1B1B1B',
 };
+
+/** Dark-only product: the "light" export is the same pure-black palette. */
+export const lightColors: ThemeColors = darkColors;

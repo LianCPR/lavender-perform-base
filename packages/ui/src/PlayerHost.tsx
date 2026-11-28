@@ -36,6 +36,23 @@ export function PlayerHost({ children }: PlayerHostProps) {
             uri: source.uri,
             mimeType: source.mimeType,
             format: source.format,
+            quality: source.quality,
+          },
+        };
+      }}
+      resolveProviderTrackFast={(track) => {
+        const provider = track.provider ? getProvider(track.provider) : undefined;
+        const source = provider?.resolvePlaybackFast?.(track);
+        if (!source) return null;
+        library.cacheOnlineTracks([track]);
+        return {
+          ...track,
+          externalUrl: source.externalUrl ?? track.externalUrl,
+          audio: {
+            uri: source.uri,
+            mimeType: source.mimeType,
+            format: source.format,
+            quality: source.quality,
           },
         };
       }}>

@@ -8,6 +8,10 @@ export const ROUTES = {
   browse: '/browse',
   search: '/search',
   library: '/library',
+  playlists: '/playlists',
+  profile: '/profile',
+  account: '/account',
+  settings: '/settings',
 } as const;
 
 export type RouteKey = keyof typeof ROUTES;

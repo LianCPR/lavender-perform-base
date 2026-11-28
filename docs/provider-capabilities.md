@@ -5,14 +5,31 @@ implemented in Lavender, and why the others are not presented as available.
 It reflects official documentation reviewed in November 2026; provider terms
 change, so re-check the linked documents before enabling a new integration.
 
-## 1. Implemented provider
+## 1. Implemented providers
 
 | Provider | Status in Lavender | Playback |
 | --- | --- | --- |
 | **Audius** | Implemented end-to-end (search, metadata, artwork, Home discovery, stream playback, local unified-library saves) | Authorized full streaming for streamable tracks; no gated/tracked items |
+| **Internet Archive** | Implemented end-to-end (track search, item metadata, artwork, stream playback, local unified-library saves) | Full playback of each item’s own public-domain / CC file; real FLAC when the item publishes it |
 
-No other provider is registered, shown in search, or wired to playback. The UI
+Spotify, Apple Music, SoundCloud and NCT are registered with an explicit status
+but no search or playback methods, so no UI can present them as working. The UI
 never renders a provider control it cannot back with a real operation.
+
+### Internet Archive
+
+`advancedsearch.php` and `metadata/{identifier}` are public, documented endpoints
+that need no credentials. Each search hit is an *item*, so the adapter resolves
+item metadata before offering a track, and only accepts containers the audio
+engine can decode (FLAC, WAV, ALAC, AAC, MP3). Files are played from
+`archive.org/download/...`, which serves byte ranges, so seeking works without
+downloading the whole file.
+
+Quality is read from the file itself: `Flac` maps to `lossless: true, codec:
+'FLAC'`, `WAVE` to PCM, `128Kbps MP3` to a 128 kbps MP3, and a `VBR MP3`
+derivative reports no bitrate rather than inventing one. An item with no playable
+audio maps to a track marked `streamable: false` instead of a play button that
+cannot work.
 
 ## 2. Comparison matrix
 

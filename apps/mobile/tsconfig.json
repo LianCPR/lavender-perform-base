@@ -32,6 +32,9 @@
       ],
       "@lavender/personalization": [
         "../../packages/personalization/src/index.ts"
+      ],
+      "@lavender/backend": [
+        "../../packages/backend/src/index.ts"
       ]
     }
   },

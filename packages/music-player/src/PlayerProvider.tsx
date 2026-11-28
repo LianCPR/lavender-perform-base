@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 import type { Track } from '@lavender/shared';
 
 import { createPlaybackEngine, statusFromSnapshot, type PlaybackEngine } from './engine';
 import { readStoredPlayer, writeStoredPlayer } from './playerStorage';
+import { shouldCommitStatus } from './statusCommit.ts';
 import type { PlayerState, RepeatMode } from './types';
 
 export interface PlayerContextValue extends PlayerState {
@@ -62,6 +64,12 @@ export interface PlayerProviderProps {
    * host so the player stays provider-independent; may throw a readable error.
    */
   resolveProviderTrack?: (track: Track) => Promise<Track>;
+  /**
+   * Optional synchronous resolver for providers whose stream URL is derivable
+   * from the track. When it answers, audio loading starts immediately instead
+   * of waiting for a metadata round-trip.
+   */
+  resolveProviderTrackFast?: (track: Track) => Track | null;
 }
 
 const REPEAT_ORDER: RepeatMode[] = ['off', 'all', 'one'];
@@ -110,6 +118,7 @@ export function PlayerProvider({
   resolveTrack,
   availableTracks,
   resolveProviderTrack,
+  resolveProviderTrackFast,
 }: PlayerProviderProps) {
   const engineRef = useRef<PlaybackEngine | null>(null);
   const stateRef = useRef<PlayerState | null>(null);
@@ -117,6 +126,7 @@ export function PlayerProvider({
   // The URI currently loaded into the engine, so a re-resolved track (imported
   // files hydrate asynchronously) is loaded exactly once.
   const loadedUriRef = useRef<string | null>(null);
+  const lastStatusCommitAt = useRef(0);
   // Imported queue entries only resolve once the library hydrates, so the
   // stored ids are kept around to rebuild the session afterwards.
   const storedSessionRef = useRef<{ currentTrackId: string | null; queueIds: string[] } | null>(
@@ -125,6 +135,8 @@ export function PlayerProvider({
   // Keeps the latest resolver without recreating every playback callback.
   const resolveProviderRef = useRef(resolveProviderTrack);
   resolveProviderRef.current = resolveProviderTrack;
+  const resolveProviderFastRef = useRef(resolveProviderTrackFast);
+  resolveProviderFastRef.current = resolveProviderTrackFast;
 
   const ensurePlayable = useCallback(async (track: Track): Promise<Track> => {
     if (track.audio?.uri || !track.provider) return track;
@@ -185,6 +197,12 @@ export function PlayerProvider({
         error: null,
         isPlaying: false,
       }));
+      const fast = resolveProviderFastRef.current?.(track);
+      if (fast?.audio?.uri) {
+        // No network hop: the stream URL is already known, so the engine can
+        // start buffering on the same tick as the press.
+        playable = fast;
+      } else {
       try {
         playable = await ensurePlayable(track);
       } catch (error) {
@@ -200,6 +218,7 @@ export function PlayerProvider({
           isPlaying: false,
         }));
         return;
+      }
       }
     }
 
@@ -277,13 +296,27 @@ export function PlayerProvider({
           if (prev.status === 'error') return prev;
           const durationSec = snapshot.durationSec > 0 ? snapshot.durationSec : prev.durationSec;
           const status = statusFromSnapshot(snapshot, prev.status);
-          const unchanged =
-            Math.abs(snapshot.positionSec - prev.positionSec) < 0.2 &&
-            Math.abs(durationSec - prev.durationSec) < 0.5 &&
-            snapshot.isPlaying === prev.isPlaying &&
-            snapshot.isBuffering === prev.isBuffering &&
-            status === prev.status;
-          if (unchanged) return prev;
+          // The engine reports ~4 times a second. Committing every one of those
+          // re-renders every `usePlayer()` consumer (18 of them, each with a
+          // list or chrome under it), which is what made playback feel heavy.
+          // Discrete changes (play/pause, buffering, duration, errors) always
+          // commit immediately; only the position tick is throttled to ~1 Hz,
+          // which is the resolution every progress readout actually shows.
+          const now = Date.now();
+          const commit = shouldCommitStatus({
+            previous: prev,
+            next: {
+              positionSec: snapshot.positionSec,
+              durationSec,
+              isPlaying: snapshot.isPlaying,
+              isBuffering: snapshot.isBuffering,
+              status,
+            },
+            now,
+            lastCommitAt: lastStatusCommitAt.current,
+          });
+          if (!commit) return prev;
+          lastStatusCommitAt.current = now;
           return {
             ...prev,
             positionSec: snapshot.positionSec,
@@ -391,6 +424,47 @@ export function PlayerProvider({
       albumTitle: state.currentTrack.albumTitle,
       artworkUrl: state.currentTrack.artworkUri,
     });
+  }, [state.currentTrack]);
+
+  // Web Media Session: hardware keys, the browser's media hub and the OS
+  // "now playing" panel all drive the same player state.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof navigator === 'undefined') return;
+    const session = (navigator as unknown as {
+      mediaSession?: {
+        metadata: unknown;
+        setActionHandler: (
+          action: string,
+          handler: ((details?: { seekTime?: number }) => void) | null,
+        ) => void;
+      };
+    }).mediaSession;
+    if (!session) return;
+
+    const current = state.currentTrack;
+    const Metadata = (
+      globalThis as {
+        MediaMetadata?: new (init: {
+          title: string;
+          artist: string;
+          album: string;
+          artwork?: { src: string; sizes?: string; type?: string }[];
+        }) => unknown;
+      }
+    ).MediaMetadata;
+
+    if (!current) {
+      session.metadata = null;
+    } else if (Metadata) {
+      session.metadata = new Metadata({
+        title: current.title,
+        artist: current.artistName,
+        album: current.albumTitle,
+        artwork: current.artworkUri
+          ? [{ src: current.artworkUri, sizes: '512x512' }]
+          : undefined,
+      });
+    }
   }, [state.currentTrack]);
 
   // Persist playback so the session can be restored without autoplay.
@@ -635,6 +709,37 @@ export function PlayerProvider({
     },
     [seekToSeconds],
   );
+
+  // Web Media Session action handlers. Declared after the transport callbacks
+  // so the effect can depend on them without hitting the temporal dead zone.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof navigator === 'undefined') return;
+    const session = (navigator as unknown as {
+      mediaSession?: {
+        setActionHandler: (
+          action: string,
+          handler: ((details?: { seekTime?: number }) => void) | null,
+        ) => void;
+      };
+    }).mediaSession;
+    if (!session) return;
+
+    const handlers: [string, (details?: { seekTime?: number }) => void][] = [
+      ['play', () => {
+        if (!stateRef.current?.isPlaying) togglePlayback();
+      }],
+      ['pause', () => pause()],
+      ['previoustrack', () => previous()],
+      ['nexttrack', () => next()],
+      ['seekto', (details) => {
+        if (typeof details?.seekTime === 'number') seekToSeconds(details.seekTime);
+      }],
+    ];
+    for (const [action, handler] of handlers) session.setActionHandler(action, handler);
+    return () => {
+      for (const [action] of handlers) session.setActionHandler(action, null);
+    };
+  }, [next, pause, previous, seekToSeconds, togglePlayback]);
 
   const setVolume = useCallback((volume: number) => {
     const clamped = Math.min(Math.max(volume, 0), 1);

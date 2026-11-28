@@ -12,6 +12,7 @@ import { ScrollView, View } from 'react-native';
 
 import { ArtworkCard } from '../ArtworkCard';
 import { SecondaryButton } from '../buttons/SecondaryButton';
+import { Skeleton } from '../feedback/Skeleton';
 import { useBreakpoint } from '../hooks/useBreakpoint';
 import { SectionHeader } from '../SectionHeader';
 import { Surface } from '../Surface';
@@ -54,9 +55,27 @@ export function OnlineTrendingSection() {
   }
 
   if (loading && sections.length === 0) {
+    // A rail-shaped skeleton keeps the page's rhythm while the provider loads;
+    // an empty gap here used to read as a broken Home section.
     return (
-      <View style={{ gap: theme.spacing.sm }}>
+      <View style={{ gap: theme.spacing.md }}>
         <SectionHeader title={`Trending on ${provider.name}`} subtitle="Loading open catalog picks…" />
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: theme.spacing.lg, paddingRight: theme.spacing.sm }}>
+          {[0, 1, 2, 3].map((index) => (
+            <View key={index} style={{ width: CARD_WIDTH[breakpoint], gap: theme.spacing.sm }}>
+              <Skeleton
+                width={CARD_WIDTH[breakpoint]}
+                height={CARD_WIDTH[breakpoint]}
+                cornerRadius={theme.radius.artwork}
+              />
+              <Skeleton width="78%" height={14} />
+              <Skeleton width="52%" height={12} />
+            </View>
+          ))}
+        </ScrollView>
       </View>
     );
   }

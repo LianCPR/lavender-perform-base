@@ -1,4 +1,4 @@
-import type { AudioFormat } from '@lavender/shared';
+import type { AudioFormat, AudioQuality } from '@lavender/shared';
 
 /** Metadata read from an audio file before it is added to the library. */
 export interface ParsedAudioMetadata {
@@ -12,6 +12,8 @@ export interface ParsedAudioMetadata {
   durationSec: number;
   /** Small embedded cover as a data URL; omitted when absent or too large. */
   artworkDataUrl?: string;
+  /** Header-derived quality; only populated where the container states it. */
+  quality?: AudioQuality;
 }
 
 const MAX_ARTWORK_BYTES = 400_000;
@@ -68,6 +70,12 @@ export function parseAudioMetadata(
     mimeType: fallbackMimeType || FORMAT_MIME[format],
     durationSec: 0,
   };
+  // These containers are lossy by definition. M4A is left unreported because it
+  // may hold AAC or ALAC and the quick parser does not inspect the codec box.
+  if (format === 'mp3') metadata.quality = { lossless: false, codec: 'MP3' };
+  if (format === 'aac') metadata.quality = { lossless: false, codec: 'AAC' };
+  if (format === 'flac') metadata.quality = { lossless: true, codec: 'FLAC' };
+  if (format === 'wav') metadata.quality = { lossless: true, codec: 'PCM' };
 
   try {
     if (format === 'mp3' || format === 'aac' || looksLikeId3(bytes)) {
@@ -336,6 +344,7 @@ function parseFlac(bytes: Uint8Array): Partial<ParsedAudioMetadata> {
 
     if (type === 0 && length >= 18) {
       const sampleRate = ((bytes[start + 10] ?? 0) << 12) | ((bytes[start + 11] ?? 0) << 4) | ((bytes[start + 12] ?? 0) >> 4);
+      const bitDepth = (((bytes[start + 12] ?? 0) & 0x01) << 4) | (((bytes[start + 13] ?? 0) >> 4) & 0x0f);
       const totalSamples =
         ((bytes[start + 13] ?? 0) & 0x0f) * 0x100000000 +
         (bytes[start + 14] ?? 0) * 0x1000000 +
@@ -343,6 +352,12 @@ function parseFlac(bytes: Uint8Array): Partial<ParsedAudioMetadata> {
         (bytes[start + 16] ?? 0) * 0x100 +
         (bytes[start + 17] ?? 0);
       if (sampleRate > 0) result.durationSec = totalSamples / sampleRate;
+      result.quality = {
+        lossless: true,
+        codec: 'FLAC',
+        sampleRateHz: sampleRate > 0 ? sampleRate : undefined,
+        bitDepth: bitDepth > 0 ? bitDepth + 1 : undefined,
+      };
     }
 
     if (type === 4) {
@@ -408,6 +423,18 @@ function parseWav(bytes: Uint8Array): Partial<ParsedAudioMetadata> {
         ((bytes[offset + 17] ?? 0) << 8) |
         ((bytes[offset + 18] ?? 0) << 16) |
         ((bytes[offset + 19] ?? 0) << 24);
+      const sampleRate =
+        (bytes[offset + 12] ?? 0) |
+        ((bytes[offset + 13] ?? 0) << 8) |
+        ((bytes[offset + 14] ?? 0) << 16) |
+        ((bytes[offset + 15] ?? 0) << 24);
+      const bitDepth = (bytes[offset + 22] ?? 0) | ((bytes[offset + 23] ?? 0) << 8);
+      result.quality = {
+        lossless: true,
+        codec: 'PCM',
+        sampleRateHz: sampleRate > 0 ? sampleRate : undefined,
+        bitDepth: bitDepth > 0 ? bitDepth : undefined,
+      };
     }
     if (chunkId === 'data' && byteRate > 0) {
       result.durationSec = size / byteRate;

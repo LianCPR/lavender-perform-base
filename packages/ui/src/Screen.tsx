@@ -8,10 +8,15 @@ import { Text } from './Text';
 
 export interface ScreenProps {
   eyebrow?: string;
-  title: string;
+  /** Page title. Omit when the screen supplies its own `header`. */
+  title?: string;
   subtitle?: string;
   /** Buttons rendered under the title block. */
   actions?: ReactNode;
+  /** Trailing element in the title row (for example a compact search field). */
+  headerAccessory?: ReactNode;
+  /** Replaces the default title row entirely (Home uses this for search). */
+  header?: ReactNode;
   children: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
 }
@@ -20,7 +25,16 @@ export interface ScreenProps {
  * Shared screen frame: responsive gutters, a centered content column and enough
  * bottom padding to clear the floating tab bar and mini player.
  */
-export function Screen({ eyebrow, title, subtitle, actions, children, contentStyle }: ScreenProps) {
+export function Screen({
+  eyebrow,
+  title,
+  subtitle,
+  actions,
+  headerAccessory,
+  header,
+  children,
+  contentStyle,
+}: ScreenProps) {
   const theme = useTheme();
   const breakpoint = useBreakpoint();
   const isCompact = breakpoint === 'compact';
@@ -46,20 +60,27 @@ export function Screen({ eyebrow, title, subtitle, actions, children, contentSty
         },
         contentStyle,
       ]}>
-      <View style={{ gap: 6 }}>
-        {eyebrow ? (
-          <Text variant="label" tone="accent">
-            {eyebrow}
-          </Text>
-        ) : null}
-        <Text variant={isCompact ? 'largeHeading' : 'display'}>{title}</Text>
-        {subtitle ? (
-          <Text variant="callout" tone="secondary" style={{ maxWidth: 560 }}>
-            {subtitle}
-          </Text>
-        ) : null}
-        {actions ? <View style={styles.actions}>{actions}</View> : null}
-      </View>
+      {header ?? (
+        <View style={styles.titleRow}>
+          <View style={styles.titleText}>
+            {eyebrow ? (
+              <Text variant="label" tone="accent">
+                {eyebrow}
+              </Text>
+            ) : null}
+            {title ? (
+              <Text variant={isCompact ? 'largeHeading' : 'display'}>{title}</Text>
+            ) : null}
+            {subtitle ? (
+              <Text variant="callout" tone="secondary" style={{ maxWidth: 560 }}>
+                {subtitle}
+              </Text>
+            ) : null}
+            {actions ? <View style={styles.actions}>{actions}</View> : null}
+          </View>
+          {headerAccessory ? <View style={styles.accessory}>{headerAccessory}</View> : null}
+        </View>
+      )}
 
       {children}
     </ScrollView>
@@ -69,6 +90,19 @@ export function Screen({ eyebrow, title, subtitle, actions, children, contentSty
 const styles = StyleSheet.create({
   fill: {
     flex: 1,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 16,
+  },
+  titleText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 6,
+  },
+  accessory: {
+    flexShrink: 0,
   },
   actions: {
     flexDirection: 'row',

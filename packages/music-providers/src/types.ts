@@ -1,5 +1,6 @@
 import type {
   AudioFormat,
+  AudioQuality,
   ProviderAlbum,
   ProviderArtist,
   ProviderPlaylist,
@@ -20,6 +21,24 @@ export interface ProviderMetadataCapabilities {
   album: boolean;
   artist: boolean;
   playlist: boolean;
+}
+
+/**
+ * Whether this build can actually use a provider right now.
+ *
+ * `ready` means requests can be made with the current configuration.
+ * `needs-credentials` means an adapter exists in principle but the required
+ * developer account, OAuth app or subscription is missing.
+ * `unavailable` means there is no documented public API to integrate with.
+ */
+export type ProviderAvailability = 'ready' | 'needs-credentials' | 'unavailable';
+
+export interface ProviderStatus {
+  availability: ProviderAvailability;
+  /** Human-readable explanation shown in Settings and Search. */
+  reason: string;
+  /** Environment variables or account requirements still missing. */
+  requirements?: string[];
 }
 
 export interface ProviderCapabilities {
@@ -86,6 +105,8 @@ export interface ProviderPlaybackSource {
   uri: string;
   mimeType?: string;
   format?: AudioFormat;
+  /** Reported quality; omit rather than guessing when the provider is silent. */
+  quality?: AudioQuality;
   providerTrackId: string;
   externalUrl?: string;
 }
@@ -103,6 +124,8 @@ export interface MusicProvider {
   description: string;
   docsUrl: string;
   capabilities: ProviderCapabilities;
+  /** Honest availability for this build. Missing means legacy/unknown. */
+  status?: ProviderStatus;
 
   searchTracks?(request: ProviderSearchRequest): Promise<Track[]>;
   searchAlbums?(request: ProviderSearchRequest): Promise<ProviderAlbum[]>;
@@ -122,6 +145,13 @@ export interface MusicProvider {
 
   getHome?(options?: ProviderLookupOptions): Promise<ProviderHomeSection[]>;
   resolvePlayback?(request: ProviderPlaybackRequest): Promise<ProviderPlaybackSource>;
+  /**
+   * Synchronous stream resolution for providers whose play URL is derivable
+   * from the track id (the Audius stream endpoint is). Returning a source here
+   * lets playback start without an extra network round-trip; the async
+   * `resolvePlayback` stays the authority for gates and freshness.
+   */
+  resolvePlaybackFast?(track: Track): ProviderPlaybackSource | null;
 }
 
 export interface ProviderSearchResults {

@@ -4,11 +4,12 @@ A personal music streaming and library application — Apple Music's elegance wi
 Spotify's structure. Built with Expo + TypeScript for iOS and the responsive web
 from one shared design system.
 
-> **Status: Phase 09 — Personalization & smart recommendations.**
-> The local-first player and optional Supabase accounts still work unchanged.
-> Lavender now records measured listening history, builds an explainable taste
-> profile, and personalizes Home with dismissible recommendations and daily
-> mixes. Everything is local-first; audio is never uploaded.
+> **Status: feature-complete local-first player with two live sources.**
+> The local-first player, optional Supabase accounts and the Liquid Glass
+> interface all work together: measured listening history, personalization,
+> unified search across Audius and the Internet Archive (with real FLAC when an
+> item publishes it), queue, lyrics, library, playlists and desktop keyboard
+> shortcuts. Audio is never uploaded.
 
 ## Quick start
 
@@ -29,9 +30,9 @@ Sync is optional. Copy `.env.example` to `.env` and add your Supabase project
 URL + **anon** key to enable accounts; without them the app runs entirely
 local. See [Deployment](docs/deployment.md).
 
-Online search and streaming are enabled by default with Audius and need no
-credentials. Set `EXPO_PUBLIC_ONLINE_MUSIC=off` for a purely local build. See
-[Provider setup](docs/provider-setup.md).
+Online search and streaming are enabled by default with Audius and the Internet
+Archive, and neither needs credentials. Set `EXPO_PUBLIC_ONLINE_MUSIC=off` for a
+purely local build. See [Provider setup](docs/provider-setup.md).
 
 Open `/design` (sidebar footer → **Design system**, or the palette icon in the
 mobile header) for the interactive design-system showcase.
@@ -48,7 +49,8 @@ packages/
                 app shell, shared screens
   music-player  real expo-audio engine, queue/shuffle/repeat, session persistence
   music-library demo catalog, local file import + metadata, persisted library, selectors
-  music-providers provider-independent online catalog contract + Audius adapter
+  music-providers provider-independent online catalog contract + Audius and
+                Internet Archive adapters
   personalization measured history, taste profile, recommendation engine
   playlists     pure playlist operations
   shared        domain types, constants, formatting helpers
@@ -119,11 +121,13 @@ elsewhere. Guest mode is always available and is the default.
 
 ## Online music
 
-Search includes an **Online · Audius** scope with tracks, albums, artists and
-playlists, clearly separated from local results. Saving an online item adds it
-to the unified Library (filter **Online**) as a local bookmark; following an
-artist and saving albums/playlists are supported metadata-only actions. Home
-shows Audius trending tracks and playlists when the catalog responds.
+Search includes an **Online** scope with two ready sources, clearly separated
+from local results: **Audius** (tracks, albums, artists, playlists) and the
+**Internet Archive** (public-domain and Creative Commons recordings). Saving an
+online item adds it to the unified Library (filter **Online**) as a local
+bookmark; following an artist and saving albums/playlists are supported
+metadata-only actions. Home shows Audius trending tracks and playlists when the
+catalog responds.
 
 Playback uses the one shared player, queue, shuffle and repeat. Stream URLs are
 resolved at play time because Audius redirects to a short-lived signed URL, so
@@ -132,9 +136,13 @@ removed tracks are refused with a clear message rather than simulated. Online
 tracks are **not** available offline; imported files keep working when the
 provider is unreachable. See [Online playback](docs/online-playback.md).
 
-Provider-account saves, offline downloads and additional providers are not
-implemented. Audius is the only enabled source; its limits and the other
-providers evaluated are documented in
+The Internet Archive adapter plays the item's own files and reports the real
+container: an item that publishes FLAC plays as FLAC and is labelled lossless,
+while a 128 kbps derivative is labelled MP3. Nothing is transcoded or relabelled.
+
+Provider-account saves, offline downloads and the credentialed providers are not
+implemented. SoundCloud, Spotify, Apple Music and NCT appear in Settings with
+their real blockers; the limits of every evaluated provider are documented in
 [Provider capabilities](docs/provider-capabilities.md).
 
 ## Personalization
@@ -168,5 +176,6 @@ streams are a second, clearly labelled source on top of the same engine.
    pink appear only on accents, selection, progress, favorites and one hero.
 2. **Intentional glass.** Blur is a material hierarchy, not decoration.
 3. **Mixed geometry.** Nearly square artwork, softly rounded cards, pill chrome.
-4. **Light appearance first.** Light is the initial mode; System and Dark remain available.
+4. **Dark only.** Lavender is a dark-only product; a stale light/system choice is
+   normalised to dark on read.
 5. **Shared by construction.** iOS and web consume the same tokens and components.

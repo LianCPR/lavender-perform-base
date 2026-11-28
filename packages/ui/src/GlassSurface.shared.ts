@@ -56,6 +56,11 @@ export interface GlassSurfaceProps extends ViewProps {
    */
   pressed?: boolean;
   /**
+   * Materialize on mount: light bending and its highlight ramp up instead of
+   * the surface fading in (WWDC25 "Meet Liquid Glass"). Chrome only.
+   */
+  materialize?: boolean;
+  /**
    * Sample the shell's shared backdrop on Android (the tab bar, the mini
    * player). Only for chrome that floats *above* the content, never for glass
    * rendered inside it: a surface inside the blur target would capture itself.

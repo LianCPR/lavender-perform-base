@@ -7,6 +7,14 @@
 
 /** Lavender Music brand accents. Accent only: never a full-page background. */
 export const brand = {
+  /** Primary lavender purple: logo, active navigation, play and progress. */
+  lavender: '#7C5CE6',
+  /** Deeper lavender for text and filled controls on white. */
+  lavenderDeep: '#6D4AE0',
+  /** Lifted lavender used on dark surfaces. */
+  lavenderLight: '#A78BFA',
+  /** Pale wash for selected rows and subtle tints. */
+  lavenderPale: '#DDD3FF',
   dustyRose: '#A7819A',
   lavenderPink: '#EABEDF',
   royalPurple: '#412057',

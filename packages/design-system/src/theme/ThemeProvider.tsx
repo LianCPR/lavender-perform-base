@@ -6,21 +6,22 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AccessibilityInfo, Platform, useColorScheme } from 'react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 import type { AppScheme, Theme } from './theme';
 import { createTheme } from './theme';
-import { readStoredThemeMode, writeStoredThemeMode } from './themeStorage';
+import { writeStoredThemeMode } from './themeStorage';
 
-/** `system` follows the OS; `light`/`dark` are explicit overrides. */
+/** Kept for API compatibility. The app is dark-only. */
 export type ThemeMode = AppScheme | 'system';
 
 export interface ThemeContextValue {
   theme: Theme;
-  /** The user's preference, which may be `system`. */
+  /** Always `dark`. */
   mode: ThemeMode;
-  /** The scheme actually rendered after resolving `system`. */
+  /** Always `dark`. */
   scheme: AppScheme;
+  /** No-op retained for components written against the old API. */
   setMode: (mode: ThemeMode) => void;
   /** True when the OS asks for reduced motion. */
   reducedMotion: boolean;
@@ -34,54 +35,25 @@ export const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export interface ThemeProviderProps {
   children: ReactNode;
-  /**
-   * Defaults to light for first presentation; a saved choice still wins.
-   */
   initialMode?: ThemeMode;
 }
 
-export function ThemeProvider({ children, initialMode = 'light' }: ThemeProviderProps) {
-  const nativeSystemScheme = useColorScheme();
-  const [webSystemScheme, setWebSystemScheme] = useState<AppScheme>(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'light';
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  });
-  const [mode, setModeState] = useState<ThemeMode>(() => readStoredThemeMode() ?? initialMode);
+export function ThemeProvider({ children }: ThemeProviderProps) {
   const [reducedMotion, setReducedMotion] = useState(false);
   const [reducedTransparency, setReducedTransparency] = useState(false);
   const [increasedContrast, setIncreasedContrast] = useState(false);
 
-  // React Native Web's Appearance subscription does not consistently receive
-  // browser emulation changes, so subscribe to the media query directly.
-  useEffect(() => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return;
-    }
-    const query = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = (event: MediaQueryListEvent) => setWebSystemScheme(event.matches ? 'dark' : 'light');
-    setWebSystemScheme(query.matches ? 'dark' : 'light');
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
-  }, []);
+  const theme = useMemo(() => createTheme('dark'), []);
 
-  const systemScheme = Platform.OS === 'web' ? webSystemScheme : nativeSystemScheme;
-
-  const scheme: AppScheme =
-    mode === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : mode;
-
-  const theme = useMemo(() => createTheme(scheme), [scheme]);
-
-  // Keep the browser chrome (scrollbars, form controls, overscroll area) in
-  // sync with the active theme so dark mode never flashes white gutters.
+  // The browser chrome (scrollbars, form controls, overscroll area) is pinned
+  // to black so no white gutter can ever flash through the dark interface.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-    document.documentElement.style.colorScheme = scheme;
-    document.documentElement.style.backgroundColor = theme.colors.background;
-    document.body.style.backgroundColor = theme.colors.background;
-  }, [scheme, theme.colors.background]);
+    document.documentElement.style.colorScheme = 'dark';
+    document.documentElement.style.backgroundColor = '#000000';
+    document.body.style.backgroundColor = '#000000';
+  }, []);
 
-  // Reduced-motion preference is owned here so every animated component shares
-  // one OS subscription instead of polling accessibility settings itself.
   useEffect(() => {
     if (Platform.OS === 'web') {
       if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -109,9 +81,6 @@ export function ThemeProvider({ children, initialMode = 'light' }: ThemeProvider
     };
   }, []);
 
-  // Liquid Glass must remain legible when transparency is reduced. Web exposes
-  // this as a media query; iOS exposes an AccessibilityInfo query (no change
-  // event, so the provider reads it once at mount).
   useEffect(() => {
     if (Platform.OS === 'web') {
       if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -134,10 +103,6 @@ export function ThemeProvider({ children, initialMode = 'light' }: ThemeProvider
     };
   }, []);
 
-  // Increased contrast is the other half of the accessibility contract for a
-  // material built on translucency: it does not mean "less glass", it means the
-  // glass must stop being the only thing separating text from artwork. Web
-  // exposes a live media query; Android answers once at mount.
   useEffect(() => {
     if (Platform.OS === 'web') {
       if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -163,14 +128,22 @@ export function ThemeProvider({ children, initialMode = 'light' }: ThemeProvider
     };
   }, []);
 
-  const setMode = useCallback((next: ThemeMode) => {
-    setModeState(next);
-    writeStoredThemeMode(next);
+  const setMode = useCallback((_next: ThemeMode) => {
+    // Dark-only: ignore theme changes and normalise any stored value.
+    writeStoredThemeMode('dark');
   }, []);
 
   const value = useMemo<ThemeContextValue>(
-    () => ({ theme, mode, scheme, setMode, reducedMotion, reducedTransparency, increasedContrast }),
-    [theme, mode, scheme, setMode, reducedMotion, reducedTransparency, increasedContrast],
+    () => ({
+      theme,
+      mode: 'dark',
+      scheme: 'dark',
+      setMode,
+      reducedMotion,
+      reducedTransparency,
+      increasedContrast,
+    }),
+    [theme, setMode, reducedMotion, reducedTransparency, increasedContrast],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

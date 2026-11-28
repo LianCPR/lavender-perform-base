@@ -162,22 +162,29 @@ over a dark cover. Pressed tabs scale to 0.94 and dim slightly.
 The whole bar uses the `navigation` glass material and does not run the hover
 sweep.
 
-The bar is the only neon object in the app. Over the material it paints a
-`neonBody` fill, a 1.2px `neon` ring, and an outer glow (`boxShadow` on web, a
-`neon`-coloured shadow on iOS); the glow sits on an unclipped wrapper because the
-surface itself is `overflow: hidden`. Icons and labels switch to `neonText`, the
-selected one to `neonActive`, and the selection rule is `neon` with a small glow.
-The page behind it is plain white or black, so the bar is the only light on the
-canvas.
+The bar is a clear floating capsule. `GlassSurface` gives it a transparent body,
+a thin white rim (`rgba(255,255,255,.72)` in light, `.34` in dark), a graded top
+highlight and a soft contact shadow — no dark fill, glow or coloured border.
+Background content stays visible through it.
+
+The active tab carries its own optical lens, not a coloured capsule. A second
+`GlassSurface` using the `lens` material sits in the measured tab frame: a 1.2px
+sharp bevel with higher saturation and a 7px clear body, so the content behind
+that slot is magnified and brightened. One animated view moves that lens between
+measured frames with a short stretch, which is the travelling liquid morph.
+The only saturated marks are the selected icon/label (`accentVivid`) and an 18 ×
+2px rule; the rule has no glow. Hover and press add a white contact bloom and
+scroll settle changes opacity only, so the blur never re-runs.
 
 Navigation items are data (`NavItem` in `navigation.ts`), so routes stay owned by
 the apps. `activeNavKey(pathname)` maps a pathname to the active key.
 
 The bar is scroll-linked on phones: `Screen` publishes its vertical offset to
-`motion/ChromeScroll`, and `AppShell` slides the bar out (translate + fade) after
-32px of downward travel, restoring it after 24px upward or at the top. While it
-is hidden it takes no pointer events and is `aria-hidden`. The decision lives in
-the shell, not in this component, so the bar itself stays presentational.
+`motion/ChromeScroll`, and `AppShell` shrinks the bar to 90% (scale only, no fade
+or translation) while keeping it fully interactive, like Instagram's bottom tabs.
+The camera uses 32px of downward travel and restores after 24px upward or at the
+top. The mini player stays where it is. The decision lives in the shell, not in
+this component, so the bar itself stays presentational.
 
 ---
 
@@ -239,10 +246,14 @@ system. Stays engine-agnostic.
 `collapsed`, `error` (replaces the artist line in the danger color), `isBuffering`
 (shows a short “Buffering…” caption), `appearance: glass | minimal`, `tintColor`.
 
-- `glass`: floating `player` material with an optional artwork-derived ambient
-  tint (13% light / 16% dark); used on phone and tablet. The 44px play control
-  and the artwork tint make it read as part of the record rather than a panel.
-- `minimal`: solid white raised panel with a hairline border; used on desktop.
+- `glass`: a separate clear capsule above the tab bar, using the `player`
+  material. The same optical stack as the bar — transparent body, thin white
+  rim, sharper refracting bevel, top highlight — plus radial washes sampled from
+  the current cover (`tintColor` / `tintSecondary`). Text uses the normal
+  foreground tokens and the transport is a small piece of the same glass. No
+  neon body, ring or glow. Used on phone and tablet.
+- `minimal`: solid `surface` panel with a hairline border; used on desktop and
+  left neutral to keep the minimal-premium canvas.
 
 Hides favorite/skip controls when `compact`, and floats 8px above the tab bar.
 `collapsed` is the minimised-chrome state: the seek line animates to zero height
@@ -374,16 +385,16 @@ favorites. Props include `tracks`, `onPlay`, `onShuffle`, `onSelectTrack`,
 
 | Component | Purpose |
 | --- | --- |
-| `GlassSurface` | The glass primitive: `variant: subtle · regular (alias standard) · clear · prominent`, or `material` (`thin · regular · thick · clear · navigation · player · overlay`), `cornerRadius`, `highlight`, `edge`, `elevated`, `tintColor`, `tintSecondary`, `tintOpacity`, `pressed`, `backdropBlur`. Native uses `BlurView`; web uses a two-pass `backdrop-filter` stack: a scaled bevel layer (`bevelWidth`, `refractionScale`) that samples the backdrop sharp and chromatic at the rim, then the body inset by that bevel (`blurPx`, `saturation`, `brightness`, `contrast`). The rim is painted by `GlassOptics` from the material's optics grade: a graded 1px top line, a 2px lip, fading side lines, a bottom caustic and corner glints. Chrome (`backdropBlur`) also settles as the page scrolls (`settledTint`, opacity only) and blooms under the pointer; `backdropBlur` additionally opts the surface into the shell's shared Android `BlurTargetView` (ignored on iOS/web, must stay off for glass rendered inside the target). Renders an opaque fallback when reduced transparency **or** increased contrast is on. |
+| `GlassSurface` | The glass primitive: `variant: subtle · regular (alias standard) · clear · prominent`, or `material` (`thin · regular · thick · clear · navigation · player · overlay`), `cornerRadius`, `highlight`, `edge`, `elevated`, `tintColor`, `tintSecondary`, `tintOpacity`, `pressed`, `backdropBlur`. Native uses `BlurView`; web uses a two-pass `backdrop-filter` stack: a scaled bevel layer (`bevelWidth`, `refractionScale`) that samples the backdrop sharp and chromatic at the rim, then the body inset by that bevel (`blurPx`, `saturation`, `brightness`, `contrast`). The rim is painted by `GlassOptics` from the material's optics grade: a graded 1px top line, a 2px lip, fading side lines, a bottom caustic and corner glints. Chrome (`backdropBlur`) also settles as the page scrolls (`settledTint`, opacity only) and blooms under the pointer; `backdropBlur` additionally opts the surface into the shell's shared Android `BlurTargetView` (ignored on iOS/web, must stay off for glass rendered inside the target). `materialize` ramps the lensing light in on mount instead of fading the surface; chrome also adds a data-URI SVG displacement pass on web for real rim refraction (with a CSS-only fallback). Renders an opaque fallback when reduced transparency **or** increased contrast is on. |
 | `ThemeProvider` | Resolves `system · light · dark`, exposes tokens, reduced motion, reduced transparency and increased contrast. |
 | `ThemeControl` | Segmented or icon-only theme override; solid segmented control on desktop, glass on tablet. |
-| `Screen` | Scrollable page frame: title block, actions, responsive gutters, chrome clearance. Its vertical scroll is the single source for the shell's chrome collapse. |
+| `Screen` | Scrollable page frame: title block, optional `headerAccessory` (trailing greeting element, e.g. account chip), actions, responsive gutters, chrome clearance. Its vertical scroll is the single source for the shell's chrome collapse. |
 | `ScrollEdge` | Background-coloured scrim where content passes under the floating chrome (`opacity`, `height`). Painted in the theme background so it fades light and dark content alike; rendered only in the compact layout, outside the Android blur target. |
 | `useChromeScrollSource` / `useChromeCollapsed` | Store and hooks behind the collapse: screens publish offsets, the shell animates. `resetChromeScroll()` runs on route and breakpoint changes. |
 | `SectionHeader` | Section title + optional action link. |
 | `Chip` | Filter/selection pill (`selected`, `icon`). |
 | `ArtworkGrid` | Percentage-width responsive cover grid. |
-| `AppShell` | Responsive shell: flush minimal sidebar on desktop, glass rail on tablet, floating glass tab bar on phone; solid/glass mini player respectively; account/design-system links; two edge-free accent washes; compact `/now-playing` hides the tab bar so playback controls never sit under chrome. |
+| `AppShell` | Responsive shell: flush minimal sidebar on desktop, glass rail on tablet, floating glass tab bar on phone; solid/glass mini player respectively; account/design-system links; plain canvas with no ambient washes; compact `/now-playing` hides the tab bar so playback controls never sit under chrome. |
 
 Screens (`HomeScreen`, `BrowseScreen`, `SearchScreen`, `LibraryScreen`,
 `NowPlayingScreen`, `DesignSystemScreen`) are exported by the package so both

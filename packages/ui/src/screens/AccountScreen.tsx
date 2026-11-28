@@ -188,6 +188,18 @@ export function AccountScreen() {
             onPress={() => router.navigate('/library')}
           />
           <SecondaryButton
+            label="Profile"
+            icon="person-circle-outline"
+            size="sm"
+            onPress={() => router.navigate('/profile')}
+          />
+          <SecondaryButton
+            label="Settings"
+            icon="settings-outline"
+            size="sm"
+            onPress={() => router.navigate('/settings')}
+          />
+          <SecondaryButton
             label="Personalization"
             icon="sparkles-outline"
             size="sm"

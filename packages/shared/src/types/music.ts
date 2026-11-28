@@ -24,6 +24,23 @@ export interface Album {
 export type AudioFormat = 'mp3' | 'm4a' | 'aac' | 'wav' | 'flac' | 'unknown';
 
 /**
+ * Technical quality of one playable source.
+ *
+ * Every field is optional because most providers do not report a full spec.
+ * `lossless` is only set to `true` when the source is verifiably lossless
+ * (PCM/FLAC and equivalent); a missing value means "not reported", never
+ * "lossless". The UI must not infer lossless from a container name alone.
+ */
+export interface AudioQuality {
+  lossless: boolean;
+  /** Short codec label, e.g. `FLAC`, `MP3`, `AAC`, `PCM`. */
+  codec?: string;
+  bitDepth?: number;
+  sampleRateHz?: number;
+  bitrateKbps?: number;
+}
+
+/**
  * The playable source of a track. Catalog demo tracks have no audio; tracks the
  * listener imports always do.
  */
@@ -32,6 +49,8 @@ export interface TrackAudio {
   uri: string;
   mimeType?: string;
   format?: AudioFormat;
+  /** Reported quality of this source; omitted when the source does not say. */
+  quality?: AudioQuality;
 }
 
 export interface Track {

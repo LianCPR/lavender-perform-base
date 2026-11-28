@@ -14,6 +14,7 @@ import {
 import { GlassSurface } from './GlassSurface';
 import { NavigationItem } from './NavigationItem';
 import type { NavItem } from './navigation';
+import { withAlpha } from './utils/color';
 
 export interface GlassTabBarProps {
   items: NavItem[];
@@ -28,18 +29,17 @@ interface TabFrame {
 }
 
 /**
- * Pill-shaped floating tab bar with a single travelling selection lens.
+ * Floating translucent capsule with one localized lens travelling between tabs.
  *
- * Apple renders a glass container whose shapes morph into one another rather
- * than four separate highlights. The same idea is reproduced here with shared
- * geometry: the bar measures each tab once, then one indicator springs between
- * measured frames. It stretches slightly along the direction of travel so the
- * material reads as liquid in motion.
+ * The bar itself is thin, low-blur glass: the page stays readable through it and
+ * its only edge is a white highlight. The selected tab adds a *second*, much
+ * clearer lens (`lens` material) with its own sharp bevel and saturated rim, so
+ * the content under that one slot is bent and brightened while the rest of the
+ * bar remains quiet. Both surfaces are measured once and the lens travels on
+ * transforms only, which is what makes the morph read as liquid.
  *
- * The bar is the one neon object in the app: a dark violet glass tube with a
- * saturated ring, an outer glow and neon typography. The page behind it is
- * plain white or plain black, so the bar is the only light on the canvas — the
- * glow is the material's edge, not a decorative halo around a neutral pill.
+ * There is no neon body, ring or outer glow here: the only saturated marks are
+ * the selected icon/label and the short accent rule.
  */
 export function GlassTabBar({ items, activeKey, onSelect, style }: GlassTabBarProps) {
   const theme = useTheme();
@@ -49,14 +49,13 @@ export function GlassTabBar({ items, activeKey, onSelect, style }: GlassTabBarPr
   const [pressedKey, setPressedKey] = useState<string | null>(null);
   const activeFrame = frames[activeKey];
 
-  // Two values, not a layout animation: position and a short stretch. Both are
-  // transform-only, so the bar never reflows while it travels.
+  // Position and a short stretch, both transform-only: the bar never reflows
+  // while the lens travels.
   const offset = useRef(new Animated.Value(0)).current;
   const stretch = useRef(new Animated.Value(0)).current;
   const press = useRef(new Animated.Value(0)).current;
 
-  // Initial placement is instant: the lens must be under the active tab on the
-  // first frame, not fly in from the left edge.
+  // The lens is under the active tab on the very first frame, not flying in.
   const placed = useRef(false);
   useEffect(() => {
     if (!activeFrame) return;
@@ -78,8 +77,6 @@ export function GlassTabBar({ items, activeKey, onSelect, style }: GlassTabBarPr
       ...theme.motion.spring.travel,
     });
     travel.start();
-    // A quick swell that peaks while the lens is in flight and is gone by the
-    // time it lands; it is what makes the movement read as morphing.
     const swell = Animated.sequence([
       Animated.timing(stretch, {
         toValue: 1,
@@ -116,182 +113,262 @@ export function GlassTabBar({ items, activeKey, onSelect, style }: GlassTabBarPr
     return () => animation.stop();
   }, [pressedKey, press, reducedMotion, theme.motion]);
 
+  // A tab change re-energizes the lens from the inside: light blooms at the
+  // point of contact and settles as the lens lands. No fade of the material.
+  const bloom = useRef(new Animated.Value(0)).current;
+  const lastBloomKey = useRef(activeKey);
+  useEffect(() => {
+    if (lastBloomKey.current === activeKey || reducedMotion) return;
+    lastBloomKey.current = activeKey;
+    bloom.setValue(0);
+    const animation = Animated.sequence([
+      Animated.timing(bloom, {
+        toValue: 1,
+        duration: theme.motion.press,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.timing(bloom, {
+        toValue: 0,
+        duration: theme.motion.tab - theme.motion.press,
+        easing: Easing.inOut(Easing.quad),
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]);
+    animation.start();
+    return () => animation.stop();
+  }, [activeKey, bloom, reducedMotion, theme.motion]);
+
   const pressedFrame = pressedKey ? frames[pressedKey] : undefined;
-  const indicatorWidth = activeFrame?.width ?? 0;
+  // The capsule floats inside its slot with a small optical margin, so the bar's
+  // own rim stays visible around it and the selection never becomes a slab that
+  // fills the whole tab.
+  const lensInsetX = 4;
+  const lensInsetY = 2;
+  const indicatorWidth = Math.max((activeFrame?.width ?? 0) - lensInsetX * 2, 0);
 
   return (
-    <View
-      style={[
-        { borderRadius: theme.radius.pill },
-        // The glow lives outside the clipped surface: a shadow on the glass
-        // itself would be cut off by its own `overflow: hidden`.
-        Platform.OS === 'web'
-          ? ({
-              boxShadow: `0 0 26px ${theme.colors.neonGlow}, 0 0 3px ${theme.colors.neon}`,
-            } as unknown as ViewStyle)
-          : {
-              shadowColor: theme.colors.neon,
-              shadowOpacity: 0.55,
-              shadowRadius: 24,
-              shadowOffset: { width: 0, height: 0 },
-            },
-        style,
-      ]}>
+    <View style={[{ borderRadius: theme.radius.pill }, style]}>
       <GlassSurface
         material="navigation"
         cornerRadius={theme.radius.pill}
+        materialize
         // Floating chrome: on Android it samples the shell's shared blur target.
         backdropBlur
-        tintColor={theme.colors.neon}
-        tintOpacity={0.35}
         style={{
           height: theme.layout.tabBarHeight,
           paddingHorizontal: theme.spacing.xs,
           justifyContent: 'center',
         }}>
-        {/* Neon body: the tube itself, over the blurred backdrop and under every
-            control, so the icons never sit on a grey tint. */}
-        <View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.neonBody }]}
-        />
-        {/* Neon ring: the lit edge of the tube. */}
-        <View
-          pointerEvents="none"
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              borderRadius: theme.radius.pill,
-              borderWidth: 1.2,
-              borderColor: theme.colors.neon,
-              opacity: 0.85,
-            },
-          ]}
-        />
         <View style={{ position: 'relative', height: itemHeight }}>
-        {/* Selection lens: clear glass. It carries no tint and no outline of its
-            own — the active icon and label are the only lavender in the bar. */}
-        {activeFrame ? (
-          <Animated.View
-            testID="tab-lens"
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: 0,
-              width: indicatorWidth,
-              height: itemHeight,
-              borderRadius: theme.radius.pill,
-              backgroundColor: 'transparent',
-              overflow: 'hidden',
-              transform: [
-                { translateX: offset },
-                {
-                  scaleX: stretch.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [1, 1.05],
-                  }),
-                },
-              ],
-            }}>
-            <LinearGradient
-              colors={theme.isDark
-                ? ['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.01)', 'rgba(0,0,0,0.06)']
-                : ['rgba(255,255,255,0.30)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.00)']}
-              locations={[0, 0.55, 1]}
-              start={{ x: 0.3, y: 0 }}
-              end={{ x: 0.7, y: 1 }}
-              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-            />
-            {/*
-             * The selected slot, without a filled capsule: a short accent rule
-             * under the tab. It is the only shape that survives when the lens
-             * itself is clear, and it travels with the lens rather than
-             * cross-fading, so selection still reads as one moving light.
-             */}
-            <View
+          {/* One shared optical lens for the bar. It refracts the backdrop under
+              the selected slot; it is never a static coloured capsule. */}
+          {activeFrame ? (
+            <Animated.View
+              testID="tab-lens"
               pointerEvents="none"
               style={{
                 position: 'absolute',
-                bottom: 6,
-                left: '50%',
-                marginLeft: -9,
-                width: 18,
-                height: 2,
-                borderRadius: 1,
-                backgroundColor: theme.colors.neon,
-                opacity: 0.9,
+                left: lensInsetX,
+                top: lensInsetY,
+                width: indicatorWidth,
+                height: itemHeight - lensInsetY * 2,
+                borderRadius: theme.radius.pill,
+                overflow: 'hidden',
+                // `overflow: hidden` alone does not clip the absolutely
+                // positioned light layers on web, which left a square patch of
+                // tint around the capsule. A real clip path follows the pill.
                 ...(Platform.OS === 'web'
-                  ? ({ boxShadow: `0 0 8px ${theme.colors.neonGlow}` } as unknown as ViewStyle)
+                  ? ({ clipPath: 'inset(0 round 999px)' } as unknown as ViewStyle)
                   : null),
-              }}
-            />
-          </Animated.View>
-        ) : null}
-
-        {/* Touch lens: contact light under the finger, separate from selection. */}
-        {pressedFrame ? (
-          <Animated.View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              left: pressedFrame.x,
-              top: 0,
-              width: pressedFrame.width,
-              height: itemHeight,
-              borderRadius: theme.radius.pill,
-              backgroundColor: theme.isDark
-                ? 'rgba(255,255,255,0.075)'
-                : 'rgba(255,255,255,0.16)',
-              opacity: press,
-              transform: [
-                {
-                  scale: press.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }),
-                },
-              ],
-            }}
-          />
-        ) : null}
-
-        <View
-          style={{
-            flex: 1,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: theme.spacing.xxs,
-            height: itemHeight,
-          }}>
-          {items.map((item, index) => (
-            <View
-              key={item.key}
-              style={{ flex: 1, height: itemHeight }}
-              onLayout={(event) => {
-                const { x, width } = event.nativeEvent.layout;
-                setFrames((current) => {
-                  const previous = current[item.key];
-                  if (previous && Math.abs(previous.x - x) < 0.5 && Math.abs(previous.width - width) < 0.5) {
-                    return current;
-                  }
-                  return { ...current, [item.key]: { x, width } };
-                });
+                // The capsule stretches along its travel axis and squashes
+                // slightly on press: the material flexes, the layout never does.
+                transform: [
+                  { translateX: offset },
+                  {
+                    scaleX: stretch.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [1, 1.035],
+                    }),
+                  },
+                  { scaleY: press.interpolate({ inputRange: [0, 1], outputRange: [1, 0.975] }) },
+                ],
               }}>
-              <NavigationItem
-                label={item.label}
-                icon={item.icon}
-                activeIcon={item.activeIcon}
-                active={item.key === activeKey}
-                layout="stacked"
-                onPress={() => onSelect(item)}
-                onPressIn={() => setPressedKey(item.key)}
-                onPressOut={() => setPressedKey((current) => (current === item.key ? null : current))}
-                tone="neon"
-                accessibleIndex={index + 1}
-                accessibleCount={items.length}
+              {/*
+               * The capsule is painted, not filtered a second time.
+               *
+               * The bar beneath it already blurred the page, so the selection
+               * only needs to *tint and light* that diffused backdrop. A nested
+               * `backdrop-filter` here produced a square filter region that the
+               * parent's pill clip could not mask (a Chromium compositing
+               * limitation), and it cost a third full-screen blur pass. Layering
+               * translucent paint over the bar's blur is both artifact-free and
+               * cheaper on mobile.
+               */}
+              <View style={StyleSheet.absoluteFill}>
+                {/* The capsule is lavender glass, not a lavender fill: a faint
+                    tint, a specular top, one inner rim and a caustic at the
+                    bottom. Everything here is near-transparent. */}
+                {/* Layered lavender glass: a cool wash at the top-left where
+                    light enters, a neutral base, and a faint violet return at
+                    the lower edge. All of it translucent. */}
+                <View
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    {
+                      backgroundImage: [
+                        'radial-gradient(120% 150% at 18% -20%, rgba(205,196,240,0.13) 0%, rgba(205,196,240,0) 62%)',
+                        'radial-gradient(90% 120% at 88% 118%, rgba(158,140,225,0.06) 0%, rgba(158,140,225,0) 58%)',
+                      ].join(', '),
+                      backgroundColor: 'rgba(172,160,224,0.09)',
+                    } as unknown as ViewStyle,
+                  ]}
+                />
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={[
+                    'rgba(255,255,255,0.26)',
+                    'rgba(255,255,255,0.03)',
+                    'rgba(255,255,255,0)',
+                  ]}
+                  locations={[0, 0.30, 0.66]}
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    {
+                      borderRadius: theme.radius.pill,
+                      borderWidth: 1,
+                      borderColor: 'rgba(255,255,255,0.20)',
+                    },
+                  ]}
+                />
+                <View
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    {
+                      backgroundImage:
+                        'radial-gradient(64% 42% at 50% 104%, rgba(214,200,255,0.20) 0%, transparent 74%)',
+                    } as unknown as ViewStyle,
+                  ]}
+                />
+                {/* Glass wall: light entering at the top leaves through the
+                    bottom edge, so the lower lip is faintly brighter instead of
+                    shaded. This is what keeps the capsule clear rather than a
+                    filled purple button. */}
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0.07)']}
+                  locations={[0, 0.72, 1]}
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                {/* Selection energy: a brief neutral glint as the capsule lands,
+                    never a coloured halo. */}
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    { opacity: bloom.interpolate({ inputRange: [0, 1], outputRange: [0, 0.28] }) },
+                  ]}>
+                  <LinearGradient
+                    colors={['rgba(255,255,255,0.45)', 'rgba(255,255,255,0)']}
+                    start={{ x: 0.5, y: 0 }}
+                    end={{ x: 0.5, y: 0.9 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                </Animated.View>
+              </View>
+              {/* No accent rule under the label: at this size a saturated
+                  14px bar directly beneath the text reads as a link underline.
+                  The capsule, the brighter rim and the accent glyph already
+                  say which tab is selected. */}
+            </Animated.View>
+          ) : null}
+
+          {/* Contact lens: a neutral white bloom under the finger, separate
+              from the selection lens and with no coloured border. */}
+          {pressedFrame ? (
+            <Animated.View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                left: pressedFrame.x,
+                top: 0,
+                width: pressedFrame.width,
+                height: itemHeight,
+                borderRadius: theme.radius.pill,
+                backgroundColor: withAlpha('#FFFFFF', 0.10),
+                borderWidth: 1,
+                borderColor: withAlpha('#FFFFFF', 0.22),
+                overflow: 'hidden',
+                opacity: press,
+                transform: [
+                  {
+                    scale: press.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }),
+                  },
+                ],
+              }}>
+              <LinearGradient
+                colors={['rgba(255,255,255,0.20)', 'transparent']}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 0.8 }}
+                style={StyleSheet.absoluteFill}
               />
-            </View>
-          ))}
+            </Animated.View>
+          ) : null}
+
+          <View
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: theme.spacing.xxs,
+              height: itemHeight,
+            }}>
+            {items.map((item, index) => (
+              <View
+                key={item.key}
+                style={{ flex: 1, height: itemHeight }}
+                onLayout={(event) => {
+                  const { x, width } = event.nativeEvent.layout;
+                  setFrames((current) => {
+                    const previous = current[item.key];
+                    if (
+                      previous &&
+                      Math.abs(previous.x - x) < 0.5 &&
+                      Math.abs(previous.width - width) < 0.5
+                    ) {
+                      return current;
+                    }
+                    return { ...current, [item.key]: { x, width } };
+                  });
+                }}>
+                <NavigationItem
+                  label={item.label}
+                  icon={item.icon}
+                  activeIcon={item.activeIcon}
+                  active={item.key === activeKey}
+                  layout="stacked"
+                  onPress={() => onSelect(item)}
+                  onPressIn={() => setPressedKey(item.key)}
+                  onPressOut={() =>
+                    setPressedKey((current) => (current === item.key ? null : current))
+                  }
+                  accessibleIndex={index + 1}
+                  accessibleCount={items.length}
+                />
+              </View>
+            ))}
+          </View>
         </View>
-      </View>
       </GlassSurface>
     </View>
   );

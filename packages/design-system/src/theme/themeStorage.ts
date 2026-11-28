@@ -5,9 +5,9 @@ import type { ThemeMode } from './ThemeProvider';
 const STORAGE_KEY = 'lavender.theme-mode';
 
 /**
- * A place to keep the user's theme choice. The provider only needs
- * `read`/`write`, so a native adapter (AsyncStorage, SQLite, preferences) can be
- * registered later without touching the provider or its API.
+ * A place to keep the user's theme choice. Lavender is dark-only, so this
+ * module always reads and writes `dark`; the adapter stays because the
+ * provider contract is still useful for a future appearance setting.
  */
 export interface ThemeModeStorage {
   read(): ThemeMode | null;
@@ -23,15 +23,15 @@ const webStorage: ThemeModeStorage = {
   read() {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      return isThemeMode(raw) ? raw : null;
+      // A stale light/system choice is normalised to dark on read.
+      return isThemeMode(raw) ? 'dark' : null;
     } catch {
-      // Storage can be blocked (private mode, disabled cookies); fall through.
       return null;
     }
   },
   write(mode) {
     try {
-      window.localStorage.setItem(STORAGE_KEY, mode);
+      window.localStorage.setItem(STORAGE_KEY, mode === 'light' ? 'dark' : mode);
     } catch {
       // Persisting is best-effort; the in-memory choice still applies.
     }
@@ -40,11 +40,6 @@ const webStorage: ThemeModeStorage = {
 
 let registered: ThemeModeStorage | null = null;
 
-/**
- * Register a device-local adapter for native platforms once storage is
- * available, e.g. `setThemeModeStorage({ read, write })` on app start. Until
- * then native has no adapter and the choice lasts for the session only.
- */
 export function setThemeModeStorage(storage: ThemeModeStorage | null): void {
   registered = storage;
 }
@@ -57,10 +52,11 @@ function activeStorage(): ThemeModeStorage | null {
 
 /** The persisted mode, or `null` when nothing valid is stored. */
 export function readStoredThemeMode(): ThemeMode | null {
-  return activeStorage()?.read() ?? null;
+  const stored = activeStorage()?.read() ?? null;
+  return stored ? 'dark' : null;
 }
 
 /** Persist the mode; a no-op where no storage adapter is available. */
 export function writeStoredThemeMode(mode: ThemeMode): void {
-  activeStorage()?.write(mode);
+  activeStorage()?.write(mode === 'light' ? 'dark' : mode);
 }

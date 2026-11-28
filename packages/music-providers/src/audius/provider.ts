@@ -24,7 +24,6 @@ import {
 } from './client.ts';
 import {
   AUDIUS_PROVIDER_ID,
-  audiusFormat,
   audiusStreamUrl,
   mapAudiusArtist,
   mapAudiusPlaylist,
@@ -70,6 +69,11 @@ export const audiusProvider: MusicProvider = {
   description: 'Open music catalog with authorized streaming, operated on the Open Audio Protocol.',
   docsUrl: AUDIUS_DOCS_URL,
   capabilities,
+  status: {
+    availability: 'ready',
+    reason:
+      'Public API and authorized streaming are available without credentials. Streams are MP3; Audius does not expose a selectable lossless tier.',
+  },
 
   async searchTracks(request: ProviderSearchRequest) {
     const raw = await fetchAudiusTracks(request.query, {
@@ -218,10 +222,35 @@ export const audiusProvider: MusicProvider = {
 
     return {
       uri: audiusStreamUrl(track.providerTrackId, getAudiusBaseUrl()),
+      // The public stream endpoint serves MP3. The original upload may have
+      // been FLAC/WAV, but claiming that here would misrepresent what plays.
       mimeType: 'audio/mpeg',
-      format: audiusFormat(raw),
+      format: 'mp3',
+      quality: {
+        lossless: false,
+        codec: 'MP3',
+      },
       providerTrackId: track.providerTrackId,
       externalUrl: fresh.externalUrl,
+    };
+  },
+  /**
+   * The Audius stream endpoint is derived from the track id, so the player can
+   * start loading audio the instant a row is pressed instead of waiting for a
+   * metadata request. Restrictions still surface: the stream endpoint answers
+   * with an error, which the engine reports as a playback error.
+   */
+  resolvePlaybackFast(track) {
+    if (!isAudiusEnabled()) return null;
+    if (track.provider !== AUDIUS_PROVIDER_ID || !track.providerTrackId) return null;
+    if (track.streamable === false) return null;
+    return {
+      uri: audiusStreamUrl(track.providerTrackId, getAudiusBaseUrl()),
+      mimeType: 'audio/mpeg',
+      format: 'mp3',
+      quality: { lossless: false, codec: 'MP3' },
+      providerTrackId: track.providerTrackId,
+      externalUrl: track.externalUrl,
     };
   },
 };

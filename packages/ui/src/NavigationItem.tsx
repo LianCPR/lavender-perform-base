@@ -1,7 +1,14 @@
 import { iconSize, useReducedMotion, useTheme } from '@lavender/design-system';
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Animated,
+  Easing,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
+import { chromeAppearance } from './chromeAppearance';
 import { Icon, type IconName } from './Icon';
 import { Interactive } from './interaction/Interactive';
 import { Text } from './Text';
@@ -17,11 +24,6 @@ export interface NavigationItemProps {
   layout?: 'row' | 'stacked';
   /** `minimal` quiets the active treatment for the desktop sidebar. */
   appearance?: 'default' | 'minimal';
-  /**
-   * `neon` inverts the foreground for the dark neon bar: light idle labels, a
-   * saturated selected label, and a dark halo instead of a white one.
-   */
-  tone?: 'material' | 'neon';
   onPress?: () => void;
   /** Lets the tab bar place its shared touch lens before the press resolves. */
   onPressIn?: () => void;
@@ -46,7 +48,6 @@ export function NavigationItem({
   collapsed = false,
   layout = 'row',
   appearance = 'default',
-  tone = 'material',
   onPress,
   onPressIn,
   onPressOut,
@@ -57,27 +58,29 @@ export function NavigationItem({
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
   const minimal = appearance === 'minimal';
-  const neon = tone === 'neon';
-  // The selected tab's lens fades in and out instead of snapping, so moving
+  const stacked = layout === 'stacked';
+  // The selected tab's glyph fades in and out instead of snapping, so moving
   // between tabs reads as one light traveling across the bar.
   const selection = useRef(new Animated.Value(active ? 1 : 0)).current;
   const foreground = active
-    ? neon
-      ? theme.colors.neonActive
+    ? stacked
+      ? chromeAppearance.accent
       : minimal
         ? theme.colors.accentText
         : theme.colors.navActiveText
-    : neon
-      ? theme.colors.neonText
+    : stacked
+      ? chromeAppearance.idleText
       : theme.colors.navIdleText;
-  const activeBackground = neon
-    ? 'rgba(255, 255, 255, 0.10)'
-    : minimal
-      ? theme.colors.accentSubtle
-      : theme.colors.navActiveBackground;
-  // A halo works both ways: it holds the glyphs off a bright cover, and on the
-  // neon bar it is what keeps the light labels crisp against the violet body.
-  const haloColor = neon || theme.isDark ? 'rgba(0, 0, 0, 0.45)' : 'rgba(255, 255, 255, 0.55)';
+  const activeBackground = minimal
+    ? theme.colors.accentSubtle
+    : theme.colors.navActiveBackground;
+  // The floating bar looks the same in both themes, so its glyphs and hover
+  // wash are fixed. The halo holds them over any cover behind the glass.
+  const haloColor = stacked
+    ? 'rgba(0, 0, 0, 0.38)'
+    : theme.isDark
+      ? 'rgba(0, 0, 0, 0.45)'
+      : 'rgba(255, 255, 255, 0.6)';
 
   useEffect(() => {
     if (layout !== 'stacked') return;
@@ -123,11 +126,11 @@ export function NavigationItem({
               gap: theme.spacing.xs,
               overflow: 'hidden',
               backgroundColor: hovered && !active
-                ? neon
-                  ? 'rgba(255, 255, 255, 0.08)'
+                ? stacked
+                  ? chromeAppearance.hover
                   : theme.colors.hover
                 : 'transparent',
-              opacity: pressed ? 0.86 : 1,
+              opacity: pressed ? 0.94 : 1,
             }}>
             {/* The selection lens belongs to the tab bar (one shared surface),
                 so a tab only animates its own icon and label on selection. */}
@@ -138,14 +141,23 @@ export function NavigationItem({
                   {
                     scale: selection.interpolate({
                       inputRange: [0, 1],
-                      outputRange: [0.96, 1.06],
+                      outputRange: [0.97, 1.03],
+                    }),
+                  },
+                  {
+                    translateY: selection.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0, -0.5],
                     }),
                   },
                 ],
               }}>
               <Icon
                 name={active && activeIcon ? activeIcon : icon}
-                size={iconSize.xl}
+                // 24 rather than 28: the stacked layout carries an icon and a
+                // label inside a 52px capsule, and the label needs clear air
+                // above the bottom rim.
+                size={iconSize.lg}
                 color={foreground}
               />
             </Animated.View>
@@ -155,16 +167,17 @@ export function NavigationItem({
                 numberOfLines={1}
                 style={{
                   color: foreground,
-                  fontSize: 11,
+                  fontSize: 10.5,
                   lineHeight: 13,
-                  letterSpacing: 0,
-                  fontWeight: active ? '700' : theme.typography.micro.fontWeight,
+                  letterSpacing: active ? 0.1 : 0,
+                  fontWeight: active ? '700' : '500',
                   // The bar is clear, so the label can sit over any cover. This
                   // halo is the closest a painted material gets to vibrancy: it
                   // holds the glyphs off the backdrop without adding a scrim or
-                  // raising the glass tint.
+                  // raising the glass tint. Tight radius: a wide halo reads as
+                  // a glow around the label.
                   textShadowColor: haloColor,
-                  textShadowRadius: neon || theme.isDark ? 6 : 8,
+                  textShadowRadius: theme.isDark ? 4 : 6,
                   textShadowOffset: { width: 0, height: 0 },
                 }}>
                 {label}

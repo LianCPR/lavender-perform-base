@@ -1013,10 +1013,197 @@ one `neonActive`, and their halo flips to dark on the violet body.
 **What stays neutral.** The mini player and the desktop sidebar keep their
 materials: only the taskbar was asked for, and a second neon surface would stop
 the bar from being the single accent. It is the obvious next step if the two
-chrome surfaces start to look like they belong to different apps.
+chrome surfaces start to look like they belong to different apps. (That step is
+section 16: the two chrome bars now share `NeonChrome`, while desktop keeps the
+neutral player.)
 
 **Limits.** Android has no coloured shadow, so there the bar is ring plus body
 with no glow. And the body now hides ~80% of the backdrop, so scrolling behind
 the bar reads as content passing behind a violet tube rather than as clear
 glass — which is the trade a neon bar makes.
 
+
+## 16. One chrome system: neon Liquid Glass
+
+> Superseded by section 18: the neon material was removed after the reference
+> recordings showed a clear optical capsule with a localized lens.
+
+Requested after 11.6: the mini player and the tab bar should share one material,
+and the pure-white canvas should still separate its cards.
+
+**One material, two sizes.** `NeonChrome` now paints the tube for both chrome
+surfaces. It is the same stack at both sizes: a translucent `neonBody` inset from
+the edge, a vertical depth ramp (`neonHighlight` above, `neonDepth` below), one
+diagonal specular band, an inner `neonRim`, a graded top edge with corner glints,
+and a bottom caustic. The tab bar and the mini player differ only in radius and
+in how much of the current cover is allowed into the edge.
+
+**The lens edge is real.** The body is inset three pixels (bar) or two pixels
+(player), so the `GlassSurface` bevel underneath is not covered. That strip is
+where the backdrop is sampled sharper and more saturated than the body — the
+refraction the material system already had, now framed by the neon ring instead
+of hidden under a flat fill. The body also dropped from 0.80 to 0.76 alpha
+(0.74 dark), so the tube transmits more of the page while `neonText` still holds
+well above AA.
+
+**Interaction and scroll.** The active lens gains a violet bloom from above, a
+top rim and a bottom caustic; it is still clear glass, not a filled capsule.
+Hover and press raise a contact light inside the tab, and the tube densifies with
+the existing `ChromeScroll` settle value through an opacity-only layer. Nothing
+re-runs a blur while scrolling.
+
+**Cards on pure white.** `surface` moves to `#FAFAFC` and `border` to 0.10 alpha
+(`divider` 0.08, `borderStrong` 0.17). The page stays `#FFFFFF`: the card itself
+carries the separation, so the canvas is not tinted again.
+
+**What stays neutral.** Desktop keeps the solid sidebar and the solid mini
+player; the neon material is chrome for phone and tablet. The tablet rail keeps
+its `clear` glass, so the player is the one neon accent there.
+
+
+## 17. Home: a pure-canvas listening page
+
+This phase completes the Home screen without introducing a second design
+language. The canvas stays `#FFFFFF` in light mode, and the dark palette moves
+off pure black to a neutral charcoal.
+
+**Dark mode is now charcoal.** `background` is `#212121`, surfaces are `#2F2F2F`
+(`surfaceMuted` `#2A2A2A`, `surfaceStrong` `#3A3A3A`), borders are white at 0.09
+alpha and dividers at 0.06. No blue or violet is mixed into the canvas; the only
+saturated colour on the page remains the accent and the artwork; the chrome is
+clear glass. Cards read as a plane one step above the page instead of a black
+slab with a hairline.
+
+**Order follows the listener.** The page reads Featured, Recently played, the
+personal rows, Made for you, provider Trending, then the local Albums and
+Playlists grids. Discovery follows the listener's own music instead of leading
+the page: a fresh install opens on a record and a real place to start.
+
+**Greeting owns the account.** `Screen` takes an optional `headerAccessory`.
+On tablet and desktop the greeting shows a small account chip (avatar initial,
+name, chevron) that routes to `/account`; on phones the shell's top bar already
+holds that control, so the greeting stays single-column and thumb-friendly. The
+greeting uses the signed-in display name when one exists.
+
+**Loading has a shape.** The provider rail now renders a rail-shaped skeleton
+(square cover plus two text lines) instead of a bare "loading" heading, so the
+Home rhythm holds while the catalog responds. The existing error and disabled
+personalization surfaces are unchanged.
+
+**The cover keeps the colour.** `FeaturedAlbumHero`'s tinted wash shrinks to
+54% of the card and drops to 0.24 alpha in light / 0.20 in dark. The artwork is
+the bright object in the panel; the wash only bridges cover into type. Nothing
+on the page is a full-bleed gradient.
+
+
+## 18. Reference correction: optical glass, not neon
+
+The reference recordings are the acceptance source. They show a long, nearly
+clear capsule with a thin white edge, a mini player floating separately above it,
+and a single localized lens under the selected tab that bends the covers behind
+it. The neon direction from 15–16 was a different aesthetic; it is removed.
+
+**The bar is transparent.** `navigation` drops from 30px blur / 0.20 fill to
+18px blur / 0.10 fill in light (0.18 in dark) and gets a white 1px rim. The
+shadow is a tight 0.045 contact, not a coloured halo. No wrapper `boxShadow`, no
+dark violet tube and no `neon*` tokens remain: `NeonChrome` is deleted.
+
+**The lens is a second surface.** A new `lens` material (7px body, 1.2px sharp
+rim, 1.055x sampled magnification) renders inside the measured active tab frame.
+It is much clearer than the bar, so the content under that one slot is visibly
+refracted while the rest of the bar stays quiet. The existing spring travels the
+lens between frames with a short stretch; the static accent rule has no glow.
+
+**The player matches the family, not the bar's body.** `GlassMiniPlayer` uses the
+`player` material (16px blur, 0.10 fill, white rim) and samples the cover into two
+soft radial washes at 0.75 opacity. It stays a separate capsule, 8px above the
+navigation, with normal foreground text and a neutral glass transport control.
+
+**Accent stays an accent.** A new `accentVivid` token (`#E03670` light,
+`#FF6E9C` dark) was added for the selected tab's icon, label and rule. Idle
+tabs are neutral gray. Section 19 later fixes the chrome accent to the light
+pink in both themes. Desktop keeps its solid minimal player and sidebar; the
+tablet rail keeps its existing glass.
+
+
+## 19. Shrink, never vanish; one chrome in both themes
+
+A correction on top of section 18: scrolling down must not take navigation away.
+
+**The bar scales, it does not leave.** `AppShell` keeps the same spring, but its
+output is now a `scale` from 1 to 0.9 with the transform origin at the bottom
+edge. The bar keeps pointer events and accessibility, and it never fades or
+translates offscreen. The mini player no longer docks into the bar's place; it
+stays a separate capsule above it. Measured after a 900px scroll: the bar went
+from 296 × 68 to 266 × 61 at full opacity, pointer events `auto`.
+
+**The chrome is theme-independent.** The reference capsule looks the same on the
+white page and on the charcoal page, so `navigation`, `player` and `lens` now
+resolve to the same tokens in both schemes. `GlassSurface` keeps the light-side
+highlights, inset shade and bloom for chrome in dark mode as well. Foregrounds
+come from `ui/chromeAppearance.ts` (black title, gray idle labels, pink
+selection) instead of semantic theme tokens, and the player samples the light
+artwork palette for its washes. Measured in both schemes: bar border
+`rgba(255,255,255,.72)`, player `.66`, lens inset `rgba(64,48,74,.18)`, active
+glyph `rgb(224,54,112)`, mini title `rgb(37,35,41)`. Only the canvas behind the
+glass changes (`#FFFFFF` / `#212121`).
+
+
+## 20. Bending light, materializing, and matching the player frame
+
+Research for this pass: Apple's WWDC25 session *Meet Liquid Glass* (lensing,
+lightrays, adaptive tint/shadow, materialize instead of fade, flex on contact,
+morph between contexts, scroll-edge dissolve), the HIG Materials page, and two
+open-source implementations — `nikdelvin/liquid-glass` (rounded displacement
+map + three-pass chromatic split) and `VII-Cae/hyalite--liquid-glass` (SDF bevel,
+inward pull, rim shading, materialize ramp).
+
+**Real refraction on the web.** `liquidRefraction.web.ts` builds a rounded-rect
+displacement map as a data URI and applies it through
+`backdrop-filter: url(...)`. Chrome renders a genuine bend of the content under
+the rim, with a small RGB split; browsers without SVG backdrop filters simply
+skip that layer and keep the existing blur/rim stack. It is applied to the bar,
+the mini player and the selected lens; measured three refraction layers.
+
+**Materialize instead of fade.** `GlassSurface` gained a `materialize` prop: a
+spring ramps the top lensing light from zero rather than cross-fading the whole
+surface. The tab bar, the lens and the mini player use it on mount. A tab change
+also blooms light from inside the lens and settles it as the lens lands, on top
+of the existing travelling-lens spring.
+
+**The player frame.** The compact player now keeps the skip control beside Play
+(only the favorite control is hidden), uses an 18px/700 title, and keeps the
+black-on-transparent typography from the reference. The lens carries more white
+tint and a 7px bevel so it reads as the reference's milky lens, while the bar
+gets a trace of neutral gray to stay visible on a pure-white page.
+
+
+## 21. Home as a listening surface; lavender becomes the only accent
+
+The Home screen was carrying a greeting, a slogan, an account chip, quick
+actions, personalization rows and an online trending rail before the first
+record. That is a dashboard, not a music app. This pass replaces it with a fixed
+editorial order and a neutral canvas.
+
+**The page starts with music.** The header is now a compact search launcher plus
+a plain `Home` title on tablet/desktop; phones show only the launcher under the
+brand bar. The order is Featured, Recently played (albums), Made for you
+(playlists), New releases (album grid), Popular tracks (quick-play rows). The
+greeting, subtitle, shuffle/import actions, account chip, quick-access grid and
+online trending rail are gone from Home. Personalized playlist data still feeds
+Made for you when it exists; the curated shelf is the fallback.
+
+**Neutral surfaces, lavender accent.** The palette is now `#FFFFFF` / `#FAFAFA`
+on white and `#212121` / `#2A2A2A` on charcoal, with `#171717` / `#737373` text
+(light) and `#ECECEC` / `#A1A1AA` (dark). The old rose/pink accent ramp was
+replaced by `brand.lavender` (`#7C5CE6`), `lavenderDeep` (`#6D4AE0`) and
+`lavenderLight` (`#A78BFA`). Lavender now appears only on the logo, selected
+navigation, active icons, filled Play buttons, progress and favorites; section
+headers lost their decorative gradient rule, and the featured card is a neutral
+surface with no palette wash.
+
+**Navigation is Home, Search, Library, Playlists.** Browse keeps its route and
+its "See all" links, but it is no longer a primary tab. A small `PlaylistsScreen`
+reuses `PlaylistGrid`, `PlaylistDetail` and `TextPromptSheet`, so playlist
+behaviour still lives in the library layer. The floating glass chrome keeps the
+same fixed appearance in both themes; only its accent moves to lavender.

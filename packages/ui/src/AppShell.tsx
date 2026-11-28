@@ -1,4 +1,4 @@
-import { useReducedMotion, useTheme } from '@lavender/design-system';
+import { darkArtwork, useReducedMotion, useTheme } from '@lavender/design-system';
 import { useLibrary } from '@lavender/music-library';
 import { usePlayer } from '@lavender/music-player';
 import {
@@ -9,7 +9,7 @@ import {
   useRouter,
 } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { Animated, Platform, View } from 'react-native';
+import { Animated, Platform, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandMark } from './BrandMark';
@@ -19,6 +19,7 @@ import { GlassMiniPlayer } from './GlassMiniPlayer';
 import { GlassNavigation, NavigationFooterLink } from './GlassNavigation';
 import { GlassTabBar } from './GlassTabBar';
 import { useBreakpoint } from './hooks/useBreakpoint';
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { resetChromeScroll, useChromeCollapsed } from './motion/ChromeScroll';
 import {
   beginNowPlayingExpansion,
@@ -31,7 +32,6 @@ import {
 import { activeNavKey, APP_NAV_ITEMS, type NavItem } from './navigation';
 import { ScrollEdge } from './ScrollEdge';
 import { Text } from './Text';
-import { ThemeControl } from './ThemeControl';
 
 export interface AppShellProps {
   children: ReactNode;
@@ -55,6 +55,9 @@ export interface AppShellProps {
 export function AppShell({ children, navItems = APP_NAV_ITEMS }: AppShellProps) {
   const theme = useTheme();
   const breakpoint = useBreakpoint();
+  // Floating chrome lines up with the content column instead of sitting a few
+  // pixels inside it: the mini player and tab bar share the screen's gutter.
+  const chromeGutter = theme.layout.gutter[breakpoint];
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const pathname = usePathname();
@@ -62,6 +65,8 @@ export function AppShell({ children, navItems = APP_NAV_ITEMS }: AppShellProps) 
   const library = useLibrary();
   const reducedMotion = useReducedMotion();
   const chromeScrollCollapsed = useChromeCollapsed();
+  // Desktop: one global listener for transport, favorite, mute and search.
+  useKeyboardShortcuts();
 
   // Motion preference is read once here and published to the transition store,
   // which is a plain module: it cannot call hooks itself.
@@ -157,7 +162,7 @@ export function AppShell({ children, navItems = APP_NAV_ITEMS }: AppShellProps) 
   // there would cover its transport row, so it is suppressed on that route.
   const miniPlayer = track && !isNowPlaying ? (
                   <GlassMiniPlayer
-              collapsed={chromeCollapsed}
+              collapsed={false}
               title={track.title}
         artist={track.artistName}
         palette={track.palette}
@@ -185,15 +190,17 @@ export function AppShell({ children, navItems = APP_NAV_ITEMS }: AppShellProps) 
         isBuffering={player.isBuffering}
         compact={breakpoint === 'compact'}
         appearance={minimalDesktop ? 'minimal' : 'glass'}
-        tintColor={minimalDesktop ? undefined : theme.artwork[track.palette][1]}
-        tintSecondary={minimalDesktop ? undefined : theme.artwork[track.palette][0]}
+        // The floating glass samples the same palette as the cover in the
+        // dark-only product.
+        tintColor={minimalDesktop ? undefined : darkArtwork[track.palette][1]}
+        tintSecondary={minimalDesktop ? undefined : darkArtwork[track.palette][0]}
       />
     ) : null;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      {/* The canvas is plain white or plain black: no ambient wash, so artwork
-          is the only colour on the page and the neon chrome is the only light. */}
+      {/* The canvas is plain white or neutral charcoal: no ambient wash, so
+          artwork is the only colour on the page and glass is the only light. */}
 
       <View style={{ flex: 1, flexDirection: showSidebar ? 'row' : 'column' }}>
         {showSidebar ? (
@@ -212,16 +219,17 @@ export function AppShell({ children, navItems = APP_NAV_ITEMS }: AppShellProps) 
               onLogoPress={() => router.navigate('/')}
               footer={
                 <View style={{ gap: theme.spacing.sm }}>
-                  <ThemeControl variant={collapsed ? 'icon' : 'segmented'} />
                   <NavigationFooterLink
-                    label="Account"
+                    label="Profile"
                     icon="person-circle-outline"
                     collapsed={collapsed}
-                    onPress={() => router.navigate('/account')}
+                    onPress={() => router.navigate('/profile')}
                   />
                   <NavigationFooterLink
+                    label="Settings"
+                    icon="settings-outline"
                     collapsed={collapsed}
-                    onPress={() => router.navigate('/design')}
+                    onPress={() => router.navigate('/settings')}
                   />
                 </View>
               }
@@ -261,18 +269,17 @@ export function AppShell({ children, navItems = APP_NAV_ITEMS }: AppShellProps) 
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
                 <IconButton
-                  icon="person-circle-outline"
-                  label="Account"
+                  icon="search-outline"
+                  label="Search"
                   size="md"
-                  onPress={() => router.navigate('/account')}
+                  onPress={() => router.navigate('/search')}
                 />
                 <IconButton
-                  icon="color-palette-outline"
-                  label="Design system"
+                  icon="settings-outline"
+                  label="Settings"
                   size="md"
-                  onPress={() => router.navigate('/design')}
+                  onPress={() => router.navigate('/settings')}
                 />
-                <ThemeControl variant="icon" />
               </View>
             </View>
           ) : null}
@@ -303,7 +310,7 @@ export function AppShell({ children, navItems = APP_NAV_ITEMS }: AppShellProps) 
               {/* Content dissolves into the chrome instead of being cut by it.
                   Only painted where floating chrome exists: never on desktop. */}
               <ScrollEdge
-                opacity={collapse.interpolate({ inputRange: [0, 1], outputRange: [1, 0.55] })}
+                opacity={collapse.interpolate({ inputRange: [0, 1], outputRange: [1, 0.8] })}
                 height={
                   chromeBottom +
                   theme.layout.tabBarHeight +
@@ -313,53 +320,43 @@ export function AppShell({ children, navItems = APP_NAV_ITEMS }: AppShellProps) 
                 style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}
               />
               {miniPlayer ? (
-                <Animated.View
+                <View
                   pointerEvents="box-none"
                   style={{
                     position: 'absolute',
-                    left: theme.spacing.md,
-                    right: theme.spacing.md,
+                    left: chromeGutter,
+                    right: chromeGutter,
                     bottom: chromeBottom + theme.layout.tabBarHeight + theme.spacing.sm,
-                    // When the bar leaves, the player docks into its place rather
-                    // than floating over a gap: transport stays reachable at the
-                    // edge of the screen while the reader scrolls.
-                    transform: [
-                      {
-                        translateY: collapse.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [0, theme.layout.tabBarHeight + theme.spacing.sm],
-                        }),
-                      },
-                    ],
                   }}>
                   {miniPlayer}
-                </Animated.View>
+                </View>
               ) : null}
               {/* Now Playing is a full-screen listening view on phones: its
                   transport row needs the space the floating tab bar would
                   cover, and the screen provides its own way back. */}
               {!isNowPlaying ? (
                 <Animated.View
-                  pointerEvents={chromeCollapsed ? 'none' : 'box-none'}
-                  aria-hidden={chromeCollapsed}
-                  accessibilityElementsHidden={chromeCollapsed}
-                  importantForAccessibility={
-                    chromeCollapsed ? 'no-hide-descendants' : 'auto'
-                  }
+                  pointerEvents="box-none"
                   style={{
                     position: 'absolute',
-                    left: theme.spacing.md,
-                    right: theme.spacing.md,
+                    left: chromeGutter,
+                    right: chromeGutter,
                     bottom: chromeBottom,
-                    opacity: collapse.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+                    // Scrolling down shrinks the bar instead of removing it:
+                    // navigation stays reachable, the way Instagram keeps its
+                    // bottom tabs. Only the scale animates, around its bottom
+                    // edge so the bar never drifts away from the safe area.
                     transform: [
                       {
-                        translateY: collapse.interpolate({
+                        scale: collapse.interpolate({
                           inputRange: [0, 1],
-                          outputRange: [0, theme.layout.tabBarHeight + chromeBottom + theme.spacing.xl],
+                          outputRange: [1, 0.9],
                         }),
                       },
                     ],
+                    ...(Platform.OS === 'web'
+                      ? ({ transformOrigin: 'center bottom' } as unknown as ViewStyle)
+                      : null),
                   }}>
                   <GlassTabBar
                     items={navItems}

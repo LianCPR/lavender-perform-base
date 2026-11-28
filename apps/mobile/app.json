@@ -3,6 +3,7 @@
     "name": "Lavender Music",
     "slug": "lavender-music",
     "version": "0.1.0",
+    "icon": "./assets/lavender-icon.png",
     "scheme": "lavendermusic",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
@@ -21,11 +22,20 @@
       }
     },
     "android": {
-      "package": "com.lavender.music"
+      "package": "com.lavender.music",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/lavender-icon-512.png",
+        "backgroundColor": "#08070C"
+      }
     },
     "web": {
       "bundler": "metro",
-      "output": "single"
+      "output": "single",
+      "favicon": "./assets/lavender-icon.png",
+      "name": "Lavender Music",
+      "shortName": "Lavender",
+      "themeColor": "#08070C",
+      "backgroundColor": "#08070C"
     },
     "plugins": [
       "expo-router"

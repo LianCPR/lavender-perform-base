@@ -36,6 +36,8 @@ const cardWidth = {
   wide: 184,
 };
 
+export type OnlineContentFilter = 'all' | 'tracks' | 'albums' | 'artists' | 'playlists';
+
 /**
  * Online results are visually separated from the local library and never
  * pretend to be local files: every row/section is labelled with its provider.
@@ -43,9 +45,11 @@ const cardWidth = {
 export function OnlineSearchPanel({
   query,
   provider,
+  filter = 'all',
 }: {
   query: string;
   provider: MusicProvider;
+  filter?: OnlineContentFilter;
 }) {
   const theme = useTheme();
   const breakpoint = useBreakpoint();
@@ -54,6 +58,10 @@ export function OnlineSearchPanel({
   const [target, setTarget] = useState<OnlineTarget | null>(null);
   const search = useOnlineSearch(provider, query, { enabled: query.trim().length >= 2 });
   const width = cardWidth[breakpoint];
+  const showTracks = filter === 'all' || filter === 'tracks';
+  const showAlbums = filter === 'all' || filter === 'albums';
+  const showArtists = filter === 'all' || filter === 'artists';
+  const showPlaylists = filter === 'all' || filter === 'playlists';
 
   const localOnlyTracks = useMemo(
     () => library.allTracks.filter((track) => !track.provider),
@@ -90,7 +98,11 @@ export function OnlineSearchPanel({
 
   const { albums, artists, playlists } = search.results;
   const hasAnything =
-    partitioned.unique.length + albums.length + artists.length + playlists.length > 0;
+    (showTracks ? partitioned.unique.length : 0) +
+      (showAlbums ? albums.length : 0) +
+      (showArtists ? artists.length : 0) +
+      (showPlaylists ? playlists.length : 0) >
+    0;
 
   if (!hasAnything && !search.loading) {
     return (
@@ -98,9 +110,9 @@ export function OnlineSearchPanel({
         <EmptyState
           icon="globe-outline"
           title={`No online matches for “${query.trim()}”`}
-          description={`${provider.name} did not return tracks, albums, artists or playlists for that search. Try another spelling or a broader term.`}
+          description={`${provider.name} did not return ${filter === 'all' ? 'tracks, albums, artists or playlists' : filter} for that search. Try another spelling, a broader term, or another content filter.`}
         />
-        {partitioned.duplicates.length > 0 ? (
+        {showTracks && partitioned.duplicates.length > 0 ? (
           <Text variant="caption" tone="tertiary" style={{ textAlign: 'center' }}>
             {partitioned.duplicates.length} matching result
             {partitioned.duplicates.length === 1 ? ' is' : 's are'} already in your library.
@@ -134,7 +146,7 @@ export function OnlineSearchPanel({
         </Text>
       ) : null}
 
-      {partitioned.duplicates.length > 0 ? (
+      {showTracks && partitioned.duplicates.length > 0 ? (
         <Text variant="caption" tone="tertiary">
           {partitioned.duplicates.length} online track
           {partitioned.duplicates.length === 1 ? '' : 's'} also exist in your local library and{' '}
@@ -143,7 +155,7 @@ export function OnlineSearchPanel({
         </Text>
       ) : null}
 
-      {partitioned.unique.length > 0 ? (
+      {showTracks && partitioned.unique.length > 0 ? (
         <View style={{ gap: theme.spacing.md }}>
           <SectionHeader title="Songs" subtitle={`${partitioned.unique.length} from ${provider.name}`} />
           <Surface bordered padding="sm">
@@ -166,7 +178,7 @@ export function OnlineSearchPanel({
         </View>
       ) : null}
 
-      {albums.length > 0 ? (
+      {showAlbums && albums.length > 0 ? (
         <View style={{ gap: theme.spacing.md }}>
           <SectionHeader title="Albums" subtitle={`${albums.length} from ${provider.name}`} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.lg }}>
@@ -185,7 +197,7 @@ export function OnlineSearchPanel({
         </View>
       ) : null}
 
-      {artists.length > 0 ? (
+      {showArtists && artists.length > 0 ? (
         <View style={{ gap: theme.spacing.md }}>
           <SectionHeader title="Artists" subtitle={`${artists.length} from ${provider.name}`} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.lg }}>
@@ -204,7 +216,7 @@ export function OnlineSearchPanel({
         </View>
       ) : null}
 
-      {playlists.length > 0 ? (
+      {showPlaylists && playlists.length > 0 ? (
         <View style={{ gap: theme.spacing.md }}>
           <SectionHeader
             title="Playlists"

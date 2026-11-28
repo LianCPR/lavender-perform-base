@@ -29,7 +29,9 @@ export type GlassMaterialKey =
   | 'clear'
   | 'navigation'
   | 'player'
-  | 'overlay';
+  | 'overlay'
+  /** The localized lens under the selected tab, not the bar's own body. */
+  | 'lens';
 
 export type GlassVariant = 'subtle' | 'standard' | 'regular' | 'clear' | 'prominent';
 

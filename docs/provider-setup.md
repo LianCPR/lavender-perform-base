@@ -1,8 +1,36 @@
 # Lavender Music — Provider Setup
 
-Phase 08 ships with Audius enabled and needs **no API key, account or secret**
-for search, metadata or authorized streaming. Everything below is optional
-except the verification step.
+Two sources ship enabled and need **no API key, account or secret**: Audius and
+the Internet Archive. Everything below is optional except the verification step.
+
+## 2. Internet Archive (implemented)
+
+### Requirements
+
+- Network access to `https://archive.org`.
+- Nothing else: `advancedsearch.php` and `metadata/{identifier}` are public,
+  documented endpoints, and audio is fetched from `archive.org/download/...`,
+  which supports byte ranges (so seeking works).
+- Content is public domain or Creative Commons. Lavender shows the item’s own
+  license string and links to the original item for attribution.
+
+### How it plays
+
+Each search hit is an *item*. Lavender reads the item’s file list and plays the
+best decodable file it publishes: FLAC → labelled lossless, WAVE → PCM, 128 kbps
+MP3 → MP3 at that bitrate, VBR MP3 → MP3 with no invented bitrate. Nothing is
+transcoded, and an item with no playable audio is shown as unavailable rather
+than given a play button that cannot work.
+
+### Limits to expect
+
+- Catalogue quality varies: the Archive is user uploads and 78 rpm transfers,
+  not a commercial catalogue, so results can be long radio shows or historical
+  recordings unless the query is specific.
+- Each result needs one metadata request; the adapter batches at most 12 per page
+  and caches item metadata for 10 minutes.
+- There is no album/artist/playlist search: the catalogue is item-based, and the
+  provider advertises only what it has.
 
 ## 1. Audius (implemented)
 
@@ -32,7 +60,7 @@ playlists** when the catalog responds.
 | Variable | Default | Use |
 | --- | --- | --- |
 | `EXPO_PUBLIC_ONLINE_MUSIC` | enabled | Set `off` to build a purely local app. Hides online search, Home sections and provider playback. |
-| `EXPO_PUBLIC_ONLINE_PROVIDER` | `audius` | Select a registered provider id. Only `audius` exists in Phase 08. |
+| `EXPO_PUBLIC_ONLINE_PROVIDER` | `audius` | Selects the provider used for Home discovery. `audius` and `internet-archive` are registered; the Archive has no discovery feed, so leave this on `audius`. |
 | `EXPO_PUBLIC_AUDIUS_API_BASE` | `https://api.audius.co/v1` | Point at a compatible proxy/test host. Must implement the same REST paths. |
 
 These are **public** Expo variables and are embedded in the client bundle. Do

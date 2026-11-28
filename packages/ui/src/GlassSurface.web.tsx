@@ -5,7 +5,7 @@ import {
   useTheme,
 } from '@lavender/design-system';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, View, type ViewStyle } from 'react-native';
 
 import {
@@ -18,6 +18,7 @@ import {
   useGlassReflection,
 } from './GlassSurface.shared';
 import { GlassOptics } from './GlassOptics';
+import { liquidRefractionFilter } from './liquidRefraction.web';
 import { useChromeSettle } from './motion/ChromeScroll';
 import { withAlpha } from './utils/color';
 
@@ -52,6 +53,7 @@ export function GlassSurface({
   tintSecondary,
   tintOpacity = 1,
   pressed = false,
+  materialize = false,
   // Accepted for API parity: the browser blurs the real backdrop, so there is
   // no target to resolve. It still marks *floating chrome*, which is what opts
   // a surface into the scroll settle and the pointer bloom.
@@ -69,12 +71,31 @@ export function GlassSurface({
   const radius = cornerRadius ?? theme.radius.glass;
   const reflection = useGlassReflection(theme.motion.slow, reducedMotion);
   const press = useGlassPress(pressed, reducedMotion);
+  const entry = useRef(new Animated.Value(materialize ? 0 : 1)).current;
+  useEffect(() => {
+    if (!materialize) return;
+    if (reducedMotion) {
+      entry.setValue(1);
+      return;
+    }
+    const animation = Animated.spring(entry, {
+      toValue: 1,
+      overshootClamping: true,
+      useNativeDriver: false,
+      ...theme.motion.spring.settle,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [entry, materialize, reducedMotion, theme.motion.spring]);
   // Whole-surface chrome should not sweep like a button on hover: only the
   // small interactive glass (fields, chips, icon buttons) catches the light.
   const sweep = key === 'thin' || key === 'regular' || key === 'thick';
   // Chrome — the tab bar and the mini player — is the only glass that reacts to
   // the page scrolling under it and to the pointer resting on it.
   const chrome = backdropBlur;
+  // Dark-only product: every material, including floating chrome, uses the
+  // dark optical stack. White type sits on the glass in both cases.
+  const dark = theme.isDark;
   // Two backdrop passes are the whole cost of the bevel. A device that reports
   // expensive updates (`(update: slow)`, e-ink and some low-end browsers) keeps
   // the body material and drops the second pass instead of dropping frames.
@@ -85,6 +106,19 @@ export function GlassSurface({
       window.matchMedia('(update: slow)').matches,
   );
   const bevel = simpleMaterial ? 0 : m.bevelWidth;
+  // A real displacement pass over the backdrop: edges pull the content inward
+  // instead of only blurring it. Kept on its own layer so browsers without SVG
+  // backdrop filters lose the refraction but keep the rest of the material.
+  const refraction =
+    chrome && !simpleMaterial
+      ? liquidRefractionFilter(
+          key === 'lens'
+            ? { bevel: 0.42, strength: 22, dispersion: 1.4 }
+            : key === 'player'
+              ? { bevel: 0.26, strength: 13, dispersion: 1.2 }
+              : { bevel: 0.28, strength: 15, dispersion: 1 },
+        )
+      : null;
   const settle = useChromeSettle();
   const bloom = useRef(new Animated.Value(0)).current;
 
@@ -113,9 +147,10 @@ export function GlassSurface({
       : '',
     // The graded rim is painted by `GlassOptics`; a uniform 1px inset here
     // would fight it and turn the edge into a white border.
-    // The lower bevel is thicker, so it holds shade just inside the edge. This
-    // is what makes the surface read as convex rather than as a flat panel.
-    `inset 0px -12px 18px -14px ${theme.isDark ? 'rgba(0,0,0,0.55)' : 'rgba(64,48,74,0.18)'}`,
+    // The lower bevel is thicker, so it holds a little shade just inside the
+    // edge. Kept light: a deep inner shade is what makes glass look like a dark
+    // slab, so only the very bottom lip is dimmed.
+    `inset 0px -14px 20px -16px ${dark ? 'rgba(0,0,0,0.40)' : 'rgba(64,48,74,0.14)'}`,
   ].filter(Boolean).join(', ');
 
   if (reducedTransparency || increasedContrast) {
@@ -125,7 +160,7 @@ export function GlassSurface({
         style={[
           glassSurfaceFrame(theme, key, { edge, cornerRadius }),
           {
-            backgroundColor: theme.isDark ? theme.colors.surface : theme.colors.backgroundElevated,
+            backgroundColor: dark ? theme.colors.surface : theme.colors.backgroundElevated,
             borderColor: theme.colors.borderStrong,
           },
           {
@@ -143,10 +178,10 @@ export function GlassSurface({
   const artworkLight = tintColor
     ? {
         backgroundImage: [
-          `radial-gradient(58% 132% at 6% 30%, ${withAlpha(tintColor, (theme.isDark ? 0.20 : 0.16) * tintOpacity)} 0%, transparent 68%)`,
+          `radial-gradient(58% 132% at 6% 30%, ${withAlpha(tintColor, (dark ? 0.20 : 0.16) * tintOpacity)} 0%, transparent 68%)`,
           `radial-gradient(52% 108% at 95% 88%, ${withAlpha(
             tintSecondary ?? tintColor,
-            (theme.isDark ? 0.09 : 0.05) * tintOpacity,
+            (dark ? 0.09 : 0.05) * tintOpacity,
           )} 0%, transparent 72%)`,
         ].join(', '),
       }
@@ -208,14 +243,27 @@ export function GlassSurface({
        * of a second blur layer. No mask is involved, so every browser clips the
        * same way. Skipped entirely on devices that report expensive updates.
        */}
+      {refraction ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.fill,
+            {
+              backdropFilter: refraction,
+              WebkitBackdropFilter: refraction,
+              transform: [{ scale: m.refractionScale }],
+            } as unknown as ViewStyle,
+          ]}
+        />
+      ) : null}
       {bevel > 0 ? (
         <View
           pointerEvents="none"
           style={[
             styles.fill,
             {
-              backdropFilter: rimFilter(m, theme.isDark),
-              WebkitBackdropFilter: rimFilter(m, theme.isDark),
+              backdropFilter: rimFilter(m, dark),
+              WebkitBackdropFilter: rimFilter(m, dark),
               // A lens edge reads the backdrop slightly larger. The parent clips
               // this layer, so only the bevel strip survives — and that
               // magnification is real sampling, which is what makes content bend
@@ -240,8 +288,8 @@ export function GlassSurface({
             // Optical depth: the wall of the lens, just inside the bevel, so the
             // step from sharp edge to body reads as thickness rather than a seam.
             boxShadow: `inset 0 0 ${Math.max(bevel, 1) * 3}px ${withAlpha(
-              theme.isDark ? '#000000' : '#3F3348',
-              theme.isDark ? 0.20 : 0.09,
+              dark ? '#000000' : '#3F3348',
+              dark ? 0.20 : 0.09,
             )}`,
           } as unknown as ViewStyle,
         ]}
@@ -256,6 +304,20 @@ export function GlassSurface({
             styles.fill,
             {
               backgroundImage: `radial-gradient(78% 42% at 50% -6%, ${m.highlight} 0%, transparent 70%)`,
+            } as unknown as ViewStyle,
+          ]}
+        />
+      ) : null}
+      {/* Materialize: the lensing light ramps up rather than the surface fading
+          in. Apple's glass arrives by concentrating light, not by opacity. */}
+      {materialize ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.fill,
+            {
+              opacity: entry.interpolate({ inputRange: [0, 1], outputRange: [0, 0.85] }),
+              backgroundImage: `radial-gradient(90% 56% at 50% -8%, ${m.rimLight} 0%, transparent 72%)`,
             } as unknown as ViewStyle,
           ]}
         />
@@ -278,23 +340,37 @@ export function GlassSurface({
             {
               opacity: bloom.interpolate({
                 inputRange: [0, 1],
-                outputRange: [0, theme.isDark ? 0.35 : 0.6],
+                outputRange: [0, dark ? 0.35 : 0.6],
               }),
               backgroundImage: `radial-gradient(64% 120% at 50% -2%, ${m.highlight} 0%, transparent 72%)`,
             } as unknown as ViewStyle,
           ]}
         />
       ) : null}
-      {/* 5. Material thickness: clear near the top, shaded towards the bottom. */}
+      {/* 5. Material thickness: clear near the top, shaded towards the bottom.
+          The body is a lens, so the top wall is the brightest part of it and
+          the shading only settles in the last few pixels. */}
       <LinearGradient
         pointerEvents="none"
-        colors={theme.isDark
-          ? ['rgba(255,255,255,0.04)', 'rgba(255,255,255,0.006)', 'rgba(0,0,0,0.12)']
-          : ['rgba(255,255,255,0.045)', 'rgba(255,255,255,0.006)', 'rgba(64,48,74,0.055)']}
-        locations={[0, 0.52, 1]}
+        colors={dark
+          ? ['rgba(255,255,255,0.07)', 'rgba(255,255,255,0.008)', 'rgba(0,0,0,0.10)']
+          : ['rgba(255,255,255,0.07)', 'rgba(255,255,255,0.008)', 'rgba(64,48,74,0.05)']}
+        locations={[0, 0.46, 1]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
         style={glassSurfaceRefractionHighlight()}
+      />
+      {/* 5c. Caustic: light that entered at the top leaves through the bottom
+          edge. A soft, low band — the optical counterpart to the top bloom. */}
+      <View
+        pointerEvents="none"
+        style={[
+          styles.fill,
+          {
+            backgroundImage: `radial-gradient(72% 46% at 50% 108%, ${m.caustic} 0%, transparent 72%)`,
+            opacity: dark ? 0.9 : 0.6,
+          } as unknown as ViewStyle,
+        ]}
       />
       {/* Interaction energy: light rises inside the material on contact. */}
       <Animated.View
@@ -304,7 +380,7 @@ export function GlassSurface({
           {
             opacity: press.glowOpacity,
             backgroundImage: `radial-gradient(96% 74% at 50% -4%, ${
-              theme.isDark ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.85)'
+              dark ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.85)'
             } 0%, transparent 70%)`,
           } as unknown as ViewStyle,
         ]}
@@ -318,7 +394,7 @@ export function GlassSurface({
       {sweep ? (
         <AnimatedLinearGradient
           pointerEvents="none"
-          colors={theme.isDark
+          colors={dark
             ? ['rgba(255,255,255,0)', 'rgba(255,255,255,0.16)', 'rgba(255,255,255,0)']
             : ['rgba(255,255,255,0)', 'rgba(255,255,255,0.22)', 'rgba(255,255,255,0)']}
           locations={[0, 0.5, 1]}

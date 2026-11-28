@@ -19,7 +19,10 @@ export type RepeatModeRow = 'off' | 'all' | 'one';
 export type ProfileRow = {
   id: string;
   display_name: string | null;
+  username: string | null;
+  bio: string | null;
   avatar_url: string | null;
+  visibility: string;
   created_at: string;
   updated_at: string;
 };

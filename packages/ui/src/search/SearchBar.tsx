@@ -1,6 +1,6 @@
 import { fontFamily, useTheme } from '@lavender/design-system';
 import { useState } from 'react';
-import { Platform, Pressable, TextInput, View, type TextStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View, type TextStyle } from 'react-native';
 
 import { GlassSurface } from '../GlassSurface';
 import { useBreakpoint } from '../hooks/useBreakpoint';
@@ -8,6 +8,17 @@ import { Icon } from '../Icon';
 
 const webInputReset = Platform.select<TextStyle>({
   web: { outlineStyle: 'none' } as unknown as TextStyle,
+});
+
+const styles = StyleSheet.create({
+  // Positioned so the field and its icons paint above the glass layers.
+  fieldRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    position: 'relative',
+    zIndex: 1,
+  },
 });
 
 export interface SearchBarProps {
@@ -52,7 +63,10 @@ export function SearchBar({
   };
 
   const field = (
-    <>
+    // GlassSurface paints its optical layers as positioned siblings. Static
+    // content (the input and its icons) would otherwise be drawn underneath
+    // them, which is why typed text used to be invisible in this field.
+    <View style={[styles.fieldRow, { gap: theme.spacing.sm }]}>
       <Icon name="search" size={compact ? 16 : 18} color={theme.colors.textTertiary} />
       <TextInput
         value={value}
@@ -88,7 +102,7 @@ export function SearchBar({
           <Icon name="close-circle" size={18} color={theme.colors.textTertiary} />
         </Pressable>
       ) : null}
-    </>
+    </View>
   );
 
   if (minimalDesktop) {

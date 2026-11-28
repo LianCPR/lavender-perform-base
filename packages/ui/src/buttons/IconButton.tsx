@@ -18,6 +18,11 @@ export interface IconButtonProps {
   selected?: boolean;
   variant?: IconButtonVariant;
   size?: IconButtonSize;
+  /** Overrides the semantic foreground for theme-independent chrome. */
+  foreground?: string;
+  /** Overrides the selected wash for theme-independent chrome. */
+  selectedBackground?: string;
+
   style?: StyleProp<ViewStyle>;
 }
 
@@ -36,15 +41,17 @@ export function IconButton({
   selected = false,
   variant = 'ghost',
   size = 'md',
+  foreground: foregroundColor,
+  selectedBackground,
   style,
 }: IconButtonProps) {
   const theme = useTheme();
   const tokens = dimensions[size];
-  const foreground = selected
+  const foreground = foregroundColor ?? (selected
     ? theme.colors.navActiveText
     : variant === 'ghost'
       ? theme.colors.navIdleText
-      : theme.colors.text;
+      : theme.colors.text);
 
   const box: ViewStyle = {
     width: tokens.box,
@@ -82,12 +89,14 @@ export function IconButton({
               box,
               {
                 backgroundColor: selected
-                  ? theme.colors.navActiveBackground
+                  ? selectedBackground ?? theme.colors.navActiveBackground
                   : variant === 'solid'
                     ? theme.colors.surfaceMuted
                     : 'transparent',
               },
-              hovered && !selected && { backgroundColor: theme.colors.hover },
+              hovered && !selected && {
+                backgroundColor: theme.colors.hover,
+              },
             ]}>
             <Icon name={icon} size={tokens.icon} color={foreground} />
           </View>

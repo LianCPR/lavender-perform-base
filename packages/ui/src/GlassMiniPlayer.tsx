@@ -7,6 +7,7 @@ import { Animated, Easing, Platform, View, type StyleProp, type ViewStyle } from
 import type { TransitionRect } from './motion/NowPlayingTransition';
 
 import { Artwork } from './Artwork';
+import { chromeAppearance } from './chromeAppearance';
 import { IconButton } from './buttons/IconButton';
 import { GlassSurface } from './GlassSurface';
 import { Icon } from './Icon';
@@ -58,6 +59,11 @@ export interface GlassMiniPlayerProps {
 /**
  * Floating player surface. Presentational only: all state arrives through props
  * from `@lavender/music-player`, which owns the audio engine.
+ *
+ * The glass variant is a separate clear capsule above the tab bar. It uses the
+ * same optical material family as the bar, but no neon body: the cover's colours
+ * are sampled into the glass instead, so the surface answers whatever artwork
+ * is behind it.
  */
 export function GlassMiniPlayer({
   title,
@@ -84,6 +90,7 @@ export function GlassMiniPlayer({
 }: GlassMiniPlayerProps) {
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
+  const glass = appearance !== 'minimal';
   // Pressing the player flexes the whole material, not just the row: the glass
   // and the artwork tint answer together.
   const [surfacePressed, setSurfacePressed] = useState(false);
@@ -149,14 +156,27 @@ export function GlassMiniPlayer({
         <Artwork palette={palette} uri={uri} size={42} cornerRadius={9} />
       </Animated.View>
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-        <Text variant="headline" numberOfLines={1}>
+        <Text
+          variant="headline"
+          numberOfLines={1}
+          style={
+            glass
+              ? { color: chromeAppearance.text, fontSize: 18, lineHeight: 22, fontWeight: '700' }
+              : undefined
+          }>
           {title}
         </Text>
         <Text
           variant="secondary"
           tone="secondary"
           numberOfLines={1}
-          style={error ? { color: theme.colors.danger } : undefined}>
+          style={
+            error
+              ? { color: glass ? chromeAppearance.danger : theme.colors.danger }
+              : glass
+                ? { color: chromeAppearance.secondaryText }
+                : undefined
+          }>
           {error ?? artist}
         </Text>
       </View>
@@ -189,12 +209,16 @@ export function GlassMiniPlayer({
             label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
             selected={isFavorite}
             size="md"
+            foreground={
+              glass
+                ? isFavorite
+                  ? chromeAppearance.accent
+                  : chromeAppearance.idleText
+                : undefined
+            }
+            selectedBackground={glass ? chromeAppearance.selectedBackground : undefined}
             onPress={onToggleFavorite}
           />
-        ) : null}
-
-        {onNext && !compact ? (
-          <IconButton icon="play-skip-forward" label="Next track" size="md" onPress={onNext} />
         ) : null}
 
         <Interactive
@@ -208,21 +232,26 @@ export function GlassMiniPlayer({
                 width: 44,
                 height: 44,
                 borderRadius: theme.radius.pill,
-                backgroundColor: appearance === 'minimal'
-                  ? theme.colors.accentSubtle
-                  : theme.colors.navActiveBackground,
+                borderWidth: 1,
+                borderColor: glass
+                  ? chromeAppearance.stroke
+                  : theme.isDark
+                    ? 'rgba(255,255,255,0.20)'
+                    : 'rgba(255,255,255,0.72)',
                 alignItems: 'center',
                 justifyContent: 'center',
                 overflow: 'hidden',
-                opacity: hovered ? 0.92 : 1,
+                opacity: hovered ? 0.94 : 1,
               }}>
-              {/* The control is part of the material: a bevel and a light ramp
-                  catch the same light as the surface it sits on. */}
+              {/* The transport control is a small piece of the same glass:
+                  a white ramp and a thin rim, not a coloured capsule. */}
               <LinearGradient
                 pointerEvents="none"
-                colors={theme.isDark
-                  ? ['rgba(255,255,255,0.18)', 'rgba(255,255,255,0.03)', 'rgba(0,0,0,0.12)']
-                  : ['rgba(255,255,255,0.46)', 'rgba(255,255,255,0.08)', 'rgba(120,80,140,0.07)']}
+                colors={
+                  glass || !theme.isDark
+                    ? ['rgba(255,255,255,0.30)', 'rgba(255,255,255,0.05)', 'rgba(120,80,140,0.05)']
+                    : ['rgba(255,255,255,0.18)', 'rgba(255,255,255,0.03)', 'rgba(0,0,0,0.12)']
+                }
                 locations={[0, 0.55, 1]}
                 start={{ x: 0.28, y: 0 }}
                 end={{ x: 0.72, y: 1 }}
@@ -231,12 +260,24 @@ export function GlassMiniPlayer({
               <Icon
                 name={isPlaying ? 'pause' : 'play'}
                 size={iconSize.md + 4}
-                color={appearance === 'minimal' ? theme.colors.accentText : theme.colors.navActiveText}
+                color={glass ? chromeAppearance.accent : theme.colors.accent}
                 style={isPlaying ? undefined : { marginLeft: 2 }}
               />
             </View>
           )}
         </Interactive>
+
+        {/* Skip stays next to Play on phones, like the reference player. Only
+            the favorite control is hidden in the compact layout. */}
+        {onNext ? (
+          <IconButton
+            icon="play-skip-forward"
+            label="Next track"
+            size="md"
+            foreground={glass ? chromeAppearance.text : undefined}
+            onPress={onNext}
+          />
+        ) : null}
       </View>
 
       <Animated.View
@@ -249,11 +290,19 @@ export function GlassMiniPlayer({
         <PlaybackProgress
           value={progress}
           onSeek={onSeek}
+          trackColor={glass ? chromeAppearance.progressTrack : undefined}
+          fillColors={glass ? chromeAppearance.progressFill : undefined}
           style={{ marginTop: theme.spacing.sm }}
         />
       </Animated.View>
       {isBuffering ? (
-        <Text variant="micro" tone="tertiary" style={{ marginTop: 2 }}>
+        <Text
+          variant="micro"
+          tone="tertiary"
+          style={[
+            { marginTop: 2 },
+            glass ? { color: chromeAppearance.secondaryText } : null,
+          ]}>
           Buffering…
         </Text>
       ) : null}
@@ -285,8 +334,11 @@ export function GlassMiniPlayer({
     <GlassSurface
       material="player"
       cornerRadius={theme.radius.lg}
+      materialize
       tintColor={tintColor}
       tintSecondary={tintSecondary}
+      // The cover stains the glass at its edges; the body stays clear.
+      tintOpacity={0.38}
       // Floating chrome: on Android it samples the shell's shared blur target.
       backdropBlur
       pressed={surfacePressed}

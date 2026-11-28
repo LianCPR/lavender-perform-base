@@ -6,7 +6,7 @@ import {
 } from '@lavender/design-system';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
 import { glassBlurTarget } from './GlassBlurTarget';
@@ -53,6 +53,7 @@ export function GlassSurface({
   tintSecondary,
   tintOpacity = 1,
   pressed = false,
+  materialize = false,
   backdropBlur = false,
   style,
   children,
@@ -75,12 +76,30 @@ export function GlassSurface({
   const radius = cornerRadius ?? theme.radius.glass;
   const reflection = useGlassReflection(theme.motion.slow, reducedMotion);
   const press = useGlassPress(pressed, reducedMotion);
+  const entry = useRef(new Animated.Value(materialize ? 0 : 1)).current;
+  useEffect(() => {
+    if (!materialize) return;
+    if (reducedMotion) {
+      entry.setValue(1);
+      return;
+    }
+    const animation = Animated.spring(entry, {
+      toValue: 1,
+      overshootClamping: true,
+      useNativeDriver: Platform.OS !== 'web',
+      ...theme.motion.spring.settle,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [entry, materialize, reducedMotion, theme.motion.spring]);
   // Whole-surface chrome should not sweep like a button on press: only the
   // small interactive glass (fields, chips, icon buttons) catches the light.
   const sweep = key === 'thin' || key === 'regular' || key === 'thick';
   // Chrome is the only glass that reacts to the page scrolling under it and to
   // contact on the material itself.
   const chrome = backdropBlur;
+  // Dark-only product: all glass, including floating chrome, is dark glass.
+  const dark = theme.isDark;
   const settle = useChromeSettle();
   const bloom = useRef(new Animated.Value(0)).current;
   const animateBloom = (to: number) => {
@@ -109,7 +128,7 @@ export function GlassSurface({
         style={[
           glassSurfaceFrame(theme, key, { edge, cornerRadius }),
           {
-            backgroundColor: theme.isDark ? theme.colors.surface : theme.colors.backgroundElevated,
+            backgroundColor: dark ? theme.colors.surface : theme.colors.backgroundElevated,
             borderColor: theme.colors.borderStrong,
           },
           elevated && { boxShadow },
@@ -154,7 +173,7 @@ export function GlassSurface({
       ]}>
       <BlurView
         intensity={m.intensity}
-        tint={theme.isDark ? 'dark' : 'light'}
+        tint={dark ? 'dark' : 'light'}
         // `sdk31Plus` keeps the efficient RenderNode path and degrades to the
         // tint-only material on older Android, exactly as documented.
         blurMethod={androidTarget ? 'dimezisBlurViewSdk31Plus' : undefined}
@@ -178,7 +197,7 @@ export function GlassSurface({
       {/* Material thickness: clear near the top, shaded towards the bottom. */}
       <LinearGradient
         pointerEvents="none"
-        colors={theme.isDark
+        colors={dark
           ? ['rgba(255,255,255,0.04)', 'rgba(255,255,255,0.006)', 'rgba(0,0,0,0.12)']
           : ['rgba(255,255,255,0.045)', 'rgba(255,255,255,0.006)', 'rgba(64,48,74,0.055)']}
         locations={[0, 0.52, 1]}
@@ -214,7 +233,7 @@ export function GlassSurface({
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, { opacity: press.glowOpacity }]}>
         <LinearGradient
-          colors={[theme.isDark ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.85)', 'transparent']}
+          colors={[dark ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.85)', 'transparent']}
           start={{ x: 0.5, y: 0 }}
           end={{ x: 0.5, y: 0.75 }}
           style={StyleSheet.absoluteFill}
@@ -224,8 +243,8 @@ export function GlassSurface({
         <LinearGradient
           pointerEvents="none"
           colors={[
-            withAlpha(tintColor, (theme.isDark ? 0.20 : 0.16) * tintOpacity),
-            withAlpha(tintSecondary ?? tintColor, (theme.isDark ? 0.08 : 0.05) * tintOpacity),
+            withAlpha(tintColor, (dark ? 0.20 : 0.16) * tintOpacity),
+            withAlpha(tintSecondary ?? tintColor, (dark ? 0.08 : 0.05) * tintOpacity),
             'transparent',
           ]}
           locations={[0, 0.5, 1]}
@@ -240,7 +259,7 @@ export function GlassSurface({
       {sweep ? (
         <AnimatedLinearGradient
           pointerEvents="none"
-          colors={theme.isDark
+          colors={dark
             ? ['rgba(255,255,255,0)', 'rgba(255,255,255,0.16)', 'rgba(255,255,255,0)']
             : ['rgba(255,255,255,0)', 'rgba(255,255,255,0.22)', 'rgba(255,255,255,0)']}
           locations={[0, 0.5, 1]}
@@ -248,6 +267,16 @@ export function GlassSurface({
           end={{ x: 1, y: 0.5 }}
           style={[glassSurfaceReflection(), reflection.style]}
         />
+      ) : null}
+      {materialize ? (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: entry }]}>
+          <LinearGradient
+            colors={[withAlpha(m.rimLight, 0.5), 'transparent']}
+            start={{ x: 0.3, y: 0 }}
+            end={{ x: 0.7, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
       ) : null}
       {children}
     </Animated.View>

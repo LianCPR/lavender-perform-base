@@ -86,6 +86,7 @@ export * from './overlays/TrackEditSheet';
 
 // Search
 export * from './search/SearchBar';
+export * from './search/SearchLauncher';
 export * from './search/SearchResultRow';
 
 // Hooks
@@ -101,6 +102,12 @@ export * from './screens/DesignSystemScreen';
 export * from './screens/HomeScreen';
 export * from './screens/LibraryScreen';
 export * from './screens/NowPlayingScreen';
+export * from './screens/PlaylistsScreen';
 export * from './screens/AccountScreen';
 export * from './screens/PersonalizationScreen';
+export * from './screens/ProfileScreen';
 export * from './screens/SearchScreen';
+export * from './screens/SettingsScreen';
+export * from './screens/legal/LegalDocument';
+export * from './screens/legal/PrivacyScreen';
+export * from './screens/legal/TermsScreen';

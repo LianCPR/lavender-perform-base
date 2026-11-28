@@ -1,4 +1,4 @@
-import { useReducedMotion, useTheme, useThemeMode } from '@lavender/design-system';
+import { useReducedMotion, useTheme } from '@lavender/design-system';
 
 import { ButtonsSection } from './design-system/ButtonsSection';
 import { ColorSection } from './design-system/ColorSection';
@@ -11,7 +11,6 @@ import { TypographySection } from './design-system/TypographySection';
 import { Chip } from '../Chip';
 import { useBreakpoint } from '../hooks/useBreakpoint';
 import { Screen } from '../Screen';
-import { ThemeControl } from '../ThemeControl';
 
 /**
  * Design system preview (Phase 02).
@@ -21,18 +20,16 @@ import { ThemeControl } from '../ThemeControl';
  */
 export function DesignSystemScreen() {
   const breakpoint = useBreakpoint();
-  const { mode } = useThemeMode();
   const reducedMotion = useReducedMotion();
 
   return (
     <Screen
       eyebrow="Phase 02"
       title="Design system"
-      subtitle="Tokens, Liquid Glass materials and every reusable component, rendered with the active theme. Hover, press and tap the specimens — they are live."
+      subtitle="Tokens, Liquid Glass materials and every reusable component in the dark-only theme. Hover, press and tap the specimens — they are live."
       actions={
         <>
-          <ThemeControl />
-          <Chip label={`${breakpoint} · ${mode}`} icon="resize-outline" />
+          <Chip label={`${breakpoint} · dark only`} icon="resize-outline" />
           {reducedMotion ? <Chip label="Reduced motion" icon="accessibility-outline" selected /> : null}
         </>
       }>

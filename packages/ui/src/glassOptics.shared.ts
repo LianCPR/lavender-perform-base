@@ -58,4 +58,4 @@ export function glassOpticsColors(theme: Theme, material: GlassMaterialKey): Gla
 }
 
 /** Size of the corner glint square, in px. Large enough to follow the curve. */
-export const glassCornerSize = 36;
+export const glassCornerSize = 22;

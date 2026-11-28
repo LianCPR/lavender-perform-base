@@ -12,13 +12,17 @@ import type { Spacing } from '../tokens/spacing';
 import { spacing } from '../tokens/spacing';
 import type { Typography } from '../tokens/typography';
 import { typography } from '../tokens/typography';
-import { darkArtwork, lightArtwork } from './artwork';
+import { darkArtwork } from './artwork';
 import type { ThemeColors } from './colors';
-import { darkColors, lightColors } from './colors';
+import { darkColors } from './colors';
 import type { Elevations } from './elevation';
-import { darkElevations, lightElevations } from './elevation';
-import { darkGlass, lightGlass } from './glass';
+import { darkElevations } from './elevation';
+import { darkGlass } from './glass';
 
+/**
+ * Lavender is a dark-only product. The scheme type is kept for API stability,
+ * but every resolved theme is the pure-black one.
+ */
 export type AppScheme = 'light' | 'dark';
 
 export interface Theme {
@@ -37,22 +41,21 @@ export interface Theme {
   opacity: Opacity;
 }
 
-/** Build a fully resolved theme for one color scheme. */
-export function createTheme(scheme: AppScheme): Theme {
-  const isDark = scheme === 'dark';
+/** Build the one fully resolved theme. `scheme` is accepted for compatibility. */
+export function createTheme(_scheme: AppScheme = 'dark'): Theme {
   return {
-    scheme,
-    isDark,
-    colors: isDark ? darkColors : lightColors,
-    glass: isDark ? darkGlass : lightGlass,
-    artwork: isDark ? darkArtwork : lightArtwork,
+    scheme: 'dark',
+    isDark: true,
+    colors: darkColors,
+    glass: darkGlass,
+    artwork: darkArtwork,
     radius,
     spacing,
     typography,
     layout,
     motion,
     border: borderWidth,
-    elevation: isDark ? darkElevations : lightElevations,
+    elevation: darkElevations,
     opacity,
   };
 }

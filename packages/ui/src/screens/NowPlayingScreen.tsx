@@ -1,5 +1,5 @@
 import { useReducedMotion, useTheme } from '@lavender/design-system';
-import { formatDuration } from '@lavender/shared';
+import { describeAudioQuality, formatDuration } from '@lavender/shared';
 import { demoLyrics, useLibrary, type MockLyricLine } from '@lavender/music-library';
 import { usePlayer } from '@lavender/music-player';
 import { useRouter } from 'expo-router';
@@ -47,6 +47,7 @@ import {
   useNowPlayingTransition,
 } from '../motion/NowPlayingTransition';
 import { TrackRow } from '../music/TrackRow';
+import { TextPromptSheet } from '../overlays/TextPromptSheet';
 import { withAlpha } from '../utils/color';
 
 type PlayerPanel = 'queue' | 'lyrics';
@@ -62,6 +63,8 @@ export function NowPlayingScreen() {
   const library = useLibrary();
   const [panel, setPanel] = useState<PlayerPanel>('queue');
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [saveQueueOpen, setSaveQueueOpen] = useState(false);
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const artworkMotion = useRef(new Animated.Value(1)).current;
   const panelOpacity = useRef(new Animated.Value(1)).current;
   const panelShift = useRef(new Animated.Value(1)).current;
@@ -198,6 +201,7 @@ export function NowPlayingScreen() {
   // soft wash from the top, thin enough that the neutral base still reads.
   const paletteDeep = theme.artwork[currentTrack.palette][1];
   const wash = theme.isDark ? 0.18 : 0.13;
+  const quality = describeAudioQuality(currentTrack.audio?.quality, currentTrack.audio?.format);
 
   return (
     <View style={{ flex: 1 }}>
@@ -269,6 +273,18 @@ export function NowPlayingScreen() {
         </Surface>
       ) : null}
 
+      {saveNotice ? (
+        <Surface bordered padding="md" style={{ backgroundColor: theme.colors.accentSubtle }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
+            <Icon name="checkmark-circle-outline" size={18} color={theme.colors.accent} />
+            <Text variant="secondary" style={{ flex: 1 }} accessibilityLiveRegion="polite">
+              {saveNotice}
+            </Text>
+            <IconButton icon="close" label="Dismiss message" size="sm" onPress={() => setSaveNotice(null)} />
+          </View>
+        </Surface>
+      ) : null}
+
       <View
         style={{
           flexDirection: isWide ? 'row' : 'column',
@@ -315,11 +331,16 @@ export function NowPlayingScreen() {
                 <Text variant="caption" tone="tertiary" numberOfLines={1}>
                   {currentTrack.albumTitle}
                   {currentTrack.provider
-                    ? ` · ${currentTrack.provider.toUpperCase()} · Authorized stream`
-                    : currentTrack.audio?.format
-                      ? ` · ${currentTrack.audio.format.toUpperCase()}`
+                    ? ` · ${currentTrack.provider.toUpperCase()}`
+                    : currentTrack.audio?.uri
+                      ? ' · On this device'
                       : ' · No audio file'}
                 </Text>
+                {currentTrack.audio?.uri && library.preferences.showQualityDetails ? (
+                  <Text variant="caption" tone="tertiary" numberOfLines={1}>
+                    {quality.label} · {quality.detail}
+                  </Text>
+                ) : null}
                 {currentTrack.provider ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
                     <Icon name="globe-outline" size={13} color={theme.colors.textTertiary} />
@@ -539,9 +560,41 @@ export function NowPlayingScreen() {
             <PrimaryButton label="Play this album" icon="play" onPress={playAlbum} />
             <SecondaryButton label="View Up Next" icon="list-outline" onPress={() => openPanel('queue')} />
             <SecondaryButton label="View lyrics" icon="musical-notes-outline" onPress={() => openPanel('lyrics')} />
+            <SecondaryButton
+              label="Save queue as playlist"
+              icon="add-circle-outline"
+              disabled={player.queue.length === 0}
+              onPress={() => {
+                setOptionsOpen(false);
+                setSaveQueueOpen(true);
+              }}
+            />
           </GlassSurface>
         </View>
         </Modal>
+
+        <TextPromptSheet
+          visible={saveQueueOpen}
+          title="Save queue as playlist"
+          description={`${player.queue.length} track${player.queue.length === 1 ? '' : 's'} will be added in their current order.`}
+          label="Playlist name"
+          initialValue={currentTrack ? `Queue · ${currentTrack.title}` : 'My queue'}
+          confirmLabel="Save playlist"
+          onCancel={() => setSaveQueueOpen(false)}
+          onSubmit={(name) => {
+            const playlist = library.createPlaylist(name);
+            if (playlist) {
+              library.addTracksToPlaylist(
+                playlist.id,
+                player.queue.map((track) => track.id),
+              );
+              setSaveNotice(`Saved “${playlist.name}” with ${player.queue.length} tracks.`);
+            } else {
+              setSaveNotice('Could not create that playlist. Try a different name.');
+            }
+            setSaveQueueOpen(false);
+          }}
+        />
       </Screen>
     </View>
   );

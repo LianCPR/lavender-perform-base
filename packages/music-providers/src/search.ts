@@ -12,6 +12,36 @@ function empty(): ProviderSearchResults {
   return { tracks: [], albums: [], artists: [], playlists: [], errors: [] };
 }
 
+/**
+ * Short-lived result cache.
+ *
+ * Retyping a query, toggling a content filter or leaving and re-entering Search
+ * used to re-run every provider request (and, for the Internet Archive, up to
+ * ten metadata lookups). A minute-long cache removes that duplicate work while
+ * staying fresh enough for a discovery screen.
+ */
+const RESULT_TTL_MS = 60_000;
+const MAX_CACHED_SEARCHES = 40;
+const resultCache = new Map<string, { at: number; results: ProviderSearchResults }>();
+
+function cacheKey(providerId: string, request: ProviderSearchRequest, query: string): string {
+  return `${providerId}|${request.limit}|${request.offset}|${query.toLowerCase()}`;
+}
+
+function cloneResults(results: ProviderSearchResults): ProviderSearchResults {
+  return {
+    tracks: [...results.tracks],
+    albums: [...results.albums],
+    artists: [...results.artists],
+    playlists: [...results.playlists],
+    errors: [...results.errors],
+  };
+}
+
+export function clearProviderSearchCache(): void {
+  resultCache.clear();
+}
+
 /** Remove duplicate provider records while preserving result order. */
 export function dedupeBy<T>(items: T[], getId: (item: T) => string): T[] {
   const seen = new Set<string>();
@@ -38,6 +68,10 @@ export async function searchProvider(
     limit: Math.min(Math.max(request.limit ?? 12, 1), 40),
     offset: Math.max(request.offset ?? 0, 0),
   };
+
+  const key = cacheKey(provider.id, normalized, query);
+  const cached = resultCache.get(key);
+  if (cached && Date.now() - cached.at < RESULT_TTL_MS) return cloneResults(cached.results);
 
   const tasks: Promise<void>[] = [];
   const results = empty();
@@ -100,6 +134,19 @@ export async function searchProvider(
   if (!hasData && results.errors.length === tasks.length) {
     throw results.errors[0];
   }
+
+  if (resultCache.size >= MAX_CACHED_SEARCHES) {
+    let oldestKey: string | null = null;
+    let oldestAt = Infinity;
+    for (const [candidate, entry] of resultCache) {
+      if (entry.at < oldestAt) {
+        oldestAt = entry.at;
+        oldestKey = candidate;
+      }
+    }
+    if (oldestKey) resultCache.delete(oldestKey);
+  }
+  resultCache.set(key, { at: Date.now(), results: cloneResults(results) });
   return results;
 }
 
